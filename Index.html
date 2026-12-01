@@ -1,1 +1,184 @@
-y
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CicloSan – Ahorro Colaborativo Seguro</title>
+
+  <meta property="og:title" content="CicloSan – Ahorro en Rondas" />
+  <meta property="og:description" content="Únete a ciclos de ahorro colaborativo seguros, transparentes y con turnos aleatorios verificables." />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#0f172a" />
+
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <nav class="navbar glass">
+    <div class="navbar-inner">
+      <div class="logo">
+  <img src="/icons/icon-192.png" alt="CicloSan" class="logo-icon-img" />
+  <span class="logo-text">CicloSan</span>
+</div>
+      <div class="nav-actions">
+        <button id="btn-login" class="btn btn-ghost">Iniciar sesión</button>
+        <button id="btn-register" class="btn btn-primary">Crear cuenta</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="container">
+      <h1>
+        Ahorra en grupo.<br>
+        <span class="gradient-text">Recibe en tu turno.</span>
+      </h1>
+
+      <p class="hero-subtitle">
+        Ciclos de ahorro colaborativo con turnos aleatorios verificables, reglas claras y total transparencia. Tú decides si pagas la comisión de una vez o fraccionada.
+      </p>
+
+      <div class="hero-buttons">
+        <button id="hero-register" class="btn btn-primary-lg">Empezar ahora</button>
+        <button id="hero-login" class="btn btn-secondary-lg">Ya tengo cuenta</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- CÓMO FUNCIONA -->
+  <section class="how-it-works">
+    <div class="container">
+      <h2>Cómo funciona</h2>
+
+      <div class="cards-grid">
+        <div class="card">
+          <div class="card-number">1</div>
+          <h3>Únete a un Ciclo</h3>
+          <p>Elige Rápido (5 personas) o Lento (10 personas). Ambos son semanales.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-number">2</div>
+          <h3>Turnos aleatorios</h3>
+          <p>Cuando se llena el ciclo se asignan los turnos de forma aleatoria y verificable.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-number">3</div>
+          <h3>Pagas y cobras</h3>
+          <p>Pagas tu cuota semanal. Cuando llega tu turno recibes el pozo completo.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODAL DE AUTENTICACIÓN -->
+  <div id="auth-modal" class="modal-overlay">
+    <div class="modal-backdrop" id="auth-backdrop"></div>
+
+    <div class="modal-container">
+      <div class="modal-content">
+        <button id="modal-close" class="modal-close" aria-label="Cerrar">×</button>
+
+        <div class="modal-tabs">
+          <button id="tab-login" class="tab-btn active">Iniciar sesión</button>
+          <button id="tab-register" class="tab-btn">Crear cuenta</button>
+        </div>
+
+        <!-- LOGIN -->
+        <form id="form-login" class="auth-form active">
+          <div class="form-group">
+            <label for="login-identifier">Cédula o Teléfono</label>
+            <input type="text" id="login-identifier" required placeholder="" />
+          </div>
+
+          <div class="form-group">
+            <label for="login-password">Contraseña</label>
+            <div class="password-wrapper">
+              <input type="password" id="login-password" required placeholder="••••••••" />
+              <button type="button" class="toggle-password" data-target="login-password">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width:100%; padding:0.875rem;">Entrar</button>
+
+          <p class="form-footer">
+            ¿Olvidaste tu clave? Contacta al administrador.
+          </p>
+        </form>
+
+                <!-- REGISTRO -->
+        <form id="form-register" class="auth-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="reg-nombre">Nombre</label>
+              <input type="text" id="reg-nombre" required />
+            </div>
+            <div class="form-group">
+              <label for="reg-apellido">Apellido</label>
+              <input type="text" id="reg-apellido" required />
+            </div>
+          </div>
+          
+          <div class="form-group">
+            <label for="reg-cedula">Cédula</label>
+            <input type="text" id="reg-cedula" required placeholder="" />
+          </div>
+          
+          <div class="form-group">
+            <label for="reg-telefono">Teléfono</label>
+            <input type="tel" id="reg-telefono" required placeholder="" />
+          </div>
+          
+          <div class="form-group">
+            <label for="reg-password">Contraseña</label>
+            <div class="password-wrapper">
+              <input type="password" id="reg-password" required minlength="6" placeholder="Mínimo 6 caracteres" />
+              <button type="button" class="toggle-password" data-target="reg-password">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          
+          <div class="form-group">
+            <label for="reg-email">Correo</label>
+            <input type="email" id="reg-email" placeholder="Opcional" />
+          </div>
+          
+          <button type="submit" class="btn btn-accent">Crear cuenta</button>
+        </form>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast">
+    <div class="toast-content">
+      <span id="toast-msg"></span>
+    </div>
+  </div>
+
+  <script type="module" src="/js/main.js"></script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js')
+          .then(reg => console.log('SW registrado'))
+          .catch(err => console.log('Error SW:', err));
+      });
+    }
+  </script>
+</body>
+</html>

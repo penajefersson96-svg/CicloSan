@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CicloSan Admin – Dashboard</title>
+  <meta name="theme-color" content="#0f172a" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/admin.css" />
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="admin-header">
+    <div class="admin-header-left">
+      <div class="logo">
+  <img src="/icons/icon-192.png" alt="CicloSan" class="logo-icon-img" style="width:2.25rem; height:2.25rem; border-radius:0.6rem;" />
+      <div>
+        <div class="admin-title">CicloSan</div>
+        <span class="admin-badge">ADMIN</span>
+      </div>
+    </div>
+    <button id="btn-logout-admin" class="btn-logout-admin">Cerrar sesión</button>
+  </header>
+
+  <main class="admin-main">
+
+    <!-- Estadísticas -->
+    <div class="admin-stats">
+      <div class="stat-card">
+        <div class="stat-label">Sanes Abiertos</div>
+        <div class="stat-value" id="stat-abiertos">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Sanes Activos</div>
+        <div class="stat-value" id="stat-activos">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Participantes</div>
+        <div class="stat-value" id="stat-participantes">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Pendientes verificar</div>
+        <div class="stat-value" id="stat-pendientes">0</div>
+      </div>
+    </div>
+
+    <!-- Lista de Sanes -->
+    <div class="section-header">
+      <h2>Sanes</h2>
+      <button class="btn-create" id="btn-create-san">+ Crear nuevo San</button>
+    </div>
+
+    <div style="overflow-x: auto;">
+      <table class="sanes-table">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Tipo</th>
+            <th>Monto</th>
+            <th>Miembros</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="sanes-tbody">
+          <tr>
+            <td colspan="6" style="text-align:center; color:#64748b; padding:2rem;">
+              Aún no hay Sanes creados
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- ========== MODAL CREAR / EDITAR SAN ========== -->
+  <div id="modal-san" class="modal-overlay">
+    <div class="modal-backdrop" id="modal-san-backdrop"></div>
+    <div class="modal-container">
+      <div class="modal-content" style="max-width: 480px;">
+        <button id="modal-san-close" class="modal-close">×</button>
+
+        <div style="padding: 1.5rem 1.5rem 0.5rem;">
+          <h2 id="modal-san-title" style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.25rem;">Crear nuevo San</h2>
+          <p style="font-size: 0.875rem; color: #94a3b8;">Los montos solo se pueden modificar si el San aún no tiene participantes.</p>
+        </div>
+
+        <form id="form-san" style="padding: 1rem 1.5rem 1.5rem;">
+          <input type="hidden" id="san-id" />
+
+          <div class="form-group">
+            <label for="san-nombre">Nombre del San</label>
+            <input type="text" id="san-nombre" required placeholder="Ej: Ciclo Rápido #01" />
+          </div>
+
+          <div class="form-group">
+            <label for="san-tipo">Tipo de San</label>
+            <select id="san-tipo" required style="width:100%; background:#020617; border:1px solid #334155; border-radius:0.75rem; padding:0.8rem 1rem; color:white; font-size:0.95rem;">
+              <option value="rapido">Rápido (5 personas) – Semanal</option>
+              <option value="lento">Lento (10 personas) – Semanal</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="san-monto">Monto de la cuota (Bs)</label>
+            <input type="text" id="san-monto" required inputmode="decimal" placeholder="0,00" autocomplete="off" />
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom: 1.25rem;">
+            <div style="background:#020617; border:1px solid #334155; border-radius:0.75rem; padding:0.9rem;">
+              <div style="font-size:0.75rem; color:#94a3b8; margin-bottom:0.25rem;">Comisión fraccionada</div>
+              <div id="preview-fraccionada" style="font-weight:700; font-size:1.1rem;">Bs 0,00</div>
+            </div>
+            <div style="background:#020617; border:1px solid #334155; border-radius:0.75rem; padding:0.9rem;">
+              <div style="font-size:0.75rem; color:#94a3b8; margin-bottom:0.25rem;">Comisión de una vez</div>
+              <div id="preview-unica" style="font-weight:700; font-size:1.1rem;">Bs 0,00</div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-admin" id="btn-save-san">Crear San</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== MODAL CONFIRMAR ELIMINAR ========== -->
+  <div id="modal-delete" class="modal-overlay">
+    <div class="modal-backdrop" id="modal-delete-backdrop"></div>
+    <div class="modal-container">
+      <div class="modal-content" style="max-width: 400px; text-align:center; padding: 2rem 1.5rem;">
+        <h3 style="font-size:1.2rem; font-weight:700; margin-bottom:0.75rem;">¿Eliminar este San?</h3>
+        <p style="color:#94a3b8; font-size:0.9rem; margin-bottom:1.75rem;" id="delete-san-name">Esta acción no se puede deshacer.</p>
+        
+        <div style="display:flex; gap:0.75rem;">
+          <button id="btn-cancel-delete" class="btn-logout-admin" style="flex:1; padding:0.8rem;">Cancelar</button>
+          <button id="btn-confirm-delete" class="btn-admin" style="flex:1; background:#ef4444;">Eliminar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== MODAL VER DETALLE ========== -->
+  <div id="modal-view" class="modal-overlay">
+    <div class="modal-backdrop" id="modal-view-backdrop"></div>
+    <div class="modal-container">
+      <div class="modal-content" style="max-width: 420px;">
+        <button id="modal-view-close" class="modal-close">×</button>
+
+        <div style="padding: 1.5rem;">
+          <h2 id="view-nombre" style="font-size:1.3rem; font-weight:700; margin-bottom:1.25rem;"></h2>
+
+          <div style="display:grid; gap:0.9rem; font-size:0.95rem;">
+            <div style="display:flex; justify-content:space-between;">
+              <span style="color:#94a3b8;">Tipo</span>
+              <span id="view-tipo" style="font-weight:600;"></span>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+              <span style="color:#94a3b8;">Monto cuota</span>
+              <span id="view-monto" style="font-weight:600;"></span>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+              <span style="color:#94a3b8;">Comisión fraccionada</span>
+              <span id="view-fraccionada" style="font-weight:600;"></span>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+              <span style="color:#94a3b8;">Comisión de una vez</span>
+              <span id="view-unica" style="font-weight:600;"></span>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+              <span style="color:#94a3b8;">Miembros</span>
+              <span id="view-miembros" style="font-weight:600;"></span>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+              <span style="color:#94a3b8;">Estado</span>
+              <span id="view-estado" style="font-weight:600;"></span>
+            </div>
+          </div>
+
+          <button id="btn-edit-from-view" class="btn-admin" style="margin-top:1.75rem;">Editar San</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>
