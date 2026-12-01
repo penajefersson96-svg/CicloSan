@@ -89,7 +89,7 @@ function renderSanes() {
   `).join('');
 }
 
-// Modal Crear/Editar
+// Modal Crear / Editar
 function openSanModal(edit = false) {
   document.getElementById('modal-san-title').textContent = edit ? 'Editar San' : 'Crear nuevo San';
   document.getElementById('btn-save-san').textContent = edit ? 'Guardar cambios' : 'Crear San';
@@ -178,7 +178,7 @@ window.verSan = function(id) {
     participantesHtml = `<p style="color:#64748b; text-align:center; padding:1rem 0;">Aún no hay participantes</p>`;
   } else {
     participantesHtml = memberships
-      .sort((a, b) => a.turno - b.turno)
+      .sort((a, b) => (a.turno || 999) - (b.turno || 999))
       .map(mem => {
         const user = users.find(u => u.id === mem.userId) || {};
         return `
@@ -187,8 +187,8 @@ window.verSan = function(id) {
             <div>
               <div style="font-weight:600;">${user.nombre || '—'} ${user.apellido || ''}</div>
               <div style="font-size:0.8rem; color:#94a3b8;">
-  Turno ${mem.turno ? mem.turno : 'Sin asignar'}
-</div>
+                Turno ${mem.turno ? mem.turno : 'Sin asignar'}
+              </div>
             </div>
             <div style="font-size:0.85rem; color:#94a3b8;">Ver →</div>
           </div>
@@ -196,7 +196,6 @@ window.verSan = function(id) {
       }).join('');
   }
 
-  // Actualizar modal de vista
   document.getElementById('view-nombre').textContent = san.nombre;
   document.getElementById('view-tipo').textContent = san.tipo === 'rapido' ? 'Rápido (5 personas)' : 'Lento (10 personas)';
   document.getElementById('view-monto').textContent = formatMoney(san.monto);
@@ -205,7 +204,6 @@ window.verSan = function(id) {
   document.getElementById('view-miembros').textContent = `${san.miembros || 0} / ${san.maxMiembros}`;
   document.getElementById('view-estado').textContent = san.estado.charAt(0).toUpperCase() + san.estado.slice(1);
 
-  // Insertar lista de participantes
   let listaContainer = document.getElementById('lista-participantes');
   if (!listaContainer) {
     const viewContent = document.querySelector('#modal-view .modal-content > div');
@@ -231,7 +229,7 @@ document.getElementById('btn-edit-from-view')?.addEventListener('click', () => {
   editarSan(currentViewSanId);
 });
 
-// Ver detalle de un participante
+// Detalle de participante
 window.verParticipante = function(membershipId) {
   const memberships = getMemberships();
   const mem = memberships.find(m => m.id === membershipId);
@@ -267,7 +265,9 @@ window.verParticipante = function(membershipId) {
               </div>
               <div class="participant-detail-row">
                 <span class="participant-detail-label">Número de turno</span>
-                <span class="participant-detail-value" style="color:#38bdf8; font-size:1.2rem;">${mem.turno}</span>
+                <span class="participant-detail-value" style="color:#38bdf8; font-size:1.2rem;">
+                  ${mem.turno ? mem.turno : 'Sin asignar'}
+                </span>
               </div>
               <div class="participant-detail-row">
                 <span class="participant-detail-label">Comisión elegida</span>
@@ -300,10 +300,15 @@ window.cerrarModalParticipante = function() {
   if (modal) modal.remove();
 };
 
-// Editar
+// Editar (bloqueado si ya tiene participantes)
 window.editarSan = function(id) {
   const san = getSanes().find(s => s.id === id);
   if (!san) return;
+
+  if ((san.miembros || 0) > 0) {
+    alert('No se puede editar un San que ya tiene participantes.');
+    return;
+  }
 
   currentEditId = id;
   document.getElementById('san-nombre').value = san.nombre;
