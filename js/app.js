@@ -38,12 +38,62 @@ function getUsers() {
   return JSON.parse(localStorage.getItem('ciclosan_users') || '[]');
 }
 
-// Asignar turno aleatorio disponible
+// Limpiar membresías de Sanes que ya no existen
+function limpiarMembresiasHuerfanas() {
+  const sanes = getSanes();
+  const sanIds = sanes.map(s => s.id);
+  let memberships = getMemberships();
+
+  const membresiasValidas = memberships.filter(m => sanIds.includes(m.sanId));
+
+  if (membresiasValidas.length !== memberships.length) {
+    saveMemberships(membresiasValidas);
+    console.log('Membresías huérfanas eliminadas');
+  }
+}
+
+// Asignar turnos faltantes
+function fixMissingTurns() {
+  const memberships = getMemberships();
+  const sanes = getSanes();
+  let changed = false;
+
+  memberships.forEach(mem => {
+    if (mem.turno === undefined || mem.turno === null || mem.turno === '') {
+      const san = sanes.find(s => s.id === mem.sanId);
+      if (!san) return;
+
+      const usedTurns = memberships
+        .filter(m => m.sanId === mem.sanId && m.turno !== undefined && m.turno !== null)
+        .map(m => m.turno);
+
+      const available = [];
+      for (let i = 1; i <= san.maxMiembros; i++) {
+        if (!usedTurns.includes(i)) {
+          available.push(i);
+        }
+      }
+
+      if (available.length > 0) {
+        mem.turno = available[0];
+        changed = true;
+      }
+    }
+  });
+
+  if (changed) {
+    saveMemberships(memberships);
+  }
+}
+
+// Asignar turno aleatorio
 function assignRandomTurn(sanId, maxMiembros) {
   const memberships = getMemberships().filter(m => m.sanId === sanId);
-  const usedTurns = memberships.map(m => m.turno).filter(t => t !== undefined && t !== null);
-  const available = [];
+  const usedTurns = memberships
+    .map(m => m.turno)
+    .filter(t => t !== undefined && t !== null);
 
+  const available = [];
   for (let i = 1; i <= maxMiembros; i++) {
     if (!usedTurns.includes(i)) {
       available.push(i);
@@ -56,6 +106,9 @@ function assignRandomTurn(sanId, maxMiembros) {
 }
 
 async function init() {
+  fixMissingTurns();
+  limpiarMembresiasHuerfanas();
+
   const session = await getCurrentSession();
   if (!session || !session.user) {
     window.location.href = '/index.html';
@@ -80,6 +133,7 @@ function renderAvailableSanes(userId) {
   const sanes = getSanes().filter(s => s.estado === 'abierto' && (s.miembros || 0) < s.maxMiembros);
   const myMemberships = getMemberships().filter(m => m.userId === userId);
   const alreadyJoined = myMemberships.map(m => m.sanId);
+  const yaEstaEnAlgunSan = myMemberships.length > 0;
 
   if (sanes.length === 0) {
     availableSanesContainer.innerHTML = `
@@ -93,6 +147,16 @@ function renderAvailableSanes(userId) {
   availableSanesContainer.innerHTML = sanes.map(san => {
     const yaEsta = alreadyJoined.includes(san.id);
     const cupos = san.maxMiembros - (san.miembros || 0);
+    const cuotaSemanal = san.monto / san.maxMiembros;
+
+    let boton = '';
+    if (yaEsta) {
+      boton = `<button class="btn-join" disabled>Ya estás unido</button>`;
+    } else if (yaEstaEnAlgunSan) {
+      boton = `<button class="btn-join" disabled>Ya estás en otro San</button>`;
+    } else {
+      boton = `<button class="btn-join" onclick="abrirModalUnirse('${san.id}')">Unirme</button>`;
+    }
 
     return `
       <div class="san-card">
@@ -101,14 +165,11 @@ function renderAvailableSanes(userId) {
           <span class="san-estado">${san.miembros || 0}/${san.maxMiembros}</span>
         </div>
         <div class="san-monto">${formatMoney(san.monto).replace('Bs ', '')} <span>Bs</span></div>
-        <div class="san-info">Cuota semanal • ${san.maxMiembros} turnos • ${cupos} cupos</div>
+        <div class="san-info">Cuota semanal: ${formatMoney(cuotaSemanal)} • ${cupos} cupos</div>
         <div class="san-progress">
           <div class="san-progress-bar" style="width:${((san.miembros || 0) / san.maxMiembros) * 100}%"></div>
         </div>
-        ${yaEsta 
-          ? `<button class="btn-join" disabled>Ya estás unido</button>`
-          : `<button class="btn-join" onclick="abrirModalUnirse('${san.id}')">Unirme</button>`
-        }
+        ${boton}
       </div>
     `;
   }).join('');
@@ -131,23 +192,28 @@ function renderMySanes(userId) {
     const san = sanes.find(s => s.id === mem.sanId);
     if (!san) return '';
 
+    const cuotaSemanal = san.monto / san.maxMiembros;
+    const puedeRetirarse = san.estado !== 'activo';
+
     return `
       <div class="my-san-card">
         <div class="my-san-header">
           <div>
             <div style="font-weight:700;">${san.nombre}</div>
-            <div style="font-size:0.8rem; color:#94a3b8;">${san.tipo === 'rapido' ? 'Rápido' : 'Lento'} • ${formatMoney(san.monto)}</div>
+            <div style="font-size:0.8rem; color:#94a3b8;">
+              ${san.tipo === 'rapido' ? 'Rápido' : 'Lento'} • Recibes ${formatMoney(san.monto)}
+            </div>
           </div>
           <div class="turno-badge">Turno ${mem.turno || '?'}</div>
         </div>
         <div class="my-san-details">
           <div>
-            <div class="detail-label">Comisión</div>
-            <div class="detail-value">${mem.comisionTipo === 'fraccionada' ? 'Fraccionada' : 'De una vez'}</div>
+            <div class="detail-label">Cuota semanal</div>
+            <div class="detail-value">${formatMoney(cuotaSemanal)}</div>
           </div>
           <div>
-            <div class="detail-label">Monto comisión</div>
-            <div class="detail-value">${formatMoney(mem.comisionMonto)}</div>
+            <div class="detail-label">Comisión</div>
+            <div class="detail-value">${mem.comisionTipo === 'fraccionada' ? 'Fraccionada' : 'De una vez'}</div>
           </div>
           <div>
             <div class="detail-label">Estado</div>
@@ -158,6 +224,12 @@ function renderMySanes(userId) {
             <div class="detail-value">${san.miembros || 0}/${san.maxMiembros}</div>
           </div>
         </div>
+
+        ${puedeRetirarse ? `
+          <button class="btn-retirarme" onclick="retirarmeDelSan('${mem.id}', '${san.id}')">
+            Retirarme del San
+          </button>
+        ` : ''}
       </div>
     `;
   }).join('');
@@ -168,6 +240,7 @@ window.abrirModalUnirse = function(sanId) {
   const san = getSanes().find(s => s.id === sanId);
   if (!san) return;
 
+  const cuotaSemanal = san.monto / san.maxMiembros;
   const comisionPorCuota = san.comisionFraccionada / san.maxMiembros;
 
   const html = `
@@ -179,37 +252,38 @@ window.abrirModalUnirse = function(sanId) {
           
           <div style="padding:1.5rem;">
             <h2 style="font-size:1.3rem; font-weight:700; margin-bottom:0.3rem;">Unirse a ${san.nombre}</h2>
-            <p style="color:#94a3b8; margin-bottom:1.5rem;">Cuota semanal: <strong>${formatMoney(san.monto)}</strong></p>
+            <p style="color:#94a3b8; margin-bottom:1.25rem;">
+              Monto que recibirás: <strong>${formatMoney(san.monto)}</strong><br>
+              Cuota semanal: <strong>${formatMoney(cuotaSemanal)}</strong>
+            </p>
 
             <p style="font-size:0.95rem; margin-bottom:1rem; font-weight:500;">¿Cómo prefieres pagar la comisión?</p>
 
             <div style="display:flex; flex-direction:column; gap:0.75rem; margin-bottom:1.25rem;">
-              <!-- Fraccionada -->
+              
               <label style="display:flex; align-items:flex-start; gap:0.85rem; background:#020617; border:2px solid #0ea5e9; border-radius:1rem; padding:1.1rem; cursor:pointer;">
                 <input type="radio" name="comision" value="fraccionada" checked style="margin-top:0.2rem; accent-color:#0ea5e9;">
                 <div>
-                  <div style="font-weight:700; font-size:1.05rem;">Fraccionada</div>
+                  <div style="font-weight:700; font-size:1.05rem;">Fraccionada (15%)</div>
                   <div style="font-size:1.25rem; font-weight:700; color:#38bdf8; margin:0.25rem 0;">
                     ${formatMoney(comisionPorCuota)}
                   </div>
-                  <div style="font-size:0.85rem; color:#94a3b8;">Por cada cuota</div>
+                  <div style="font-size:0.85rem; color:#94a3b8;">Se suma a cada cuota semanal</div>
                 </div>
               </label>
 
-              <!-- De una sola vez -->
               <label style="display:flex; align-items:flex-start; gap:0.85rem; background:#020617; border:1px solid #334155; border-radius:1rem; padding:1.1rem; cursor:pointer;">
                 <input type="radio" name="comision" value="unica" style="margin-top:0.2rem; accent-color:#10b981;">
                 <div>
-                  <div style="font-weight:700; font-size:1.05rem;">De una sola vez</div>
+                  <div style="font-weight:700; font-size:1.05rem;">De una sola vez (13%)</div>
                   <div style="font-size:1.25rem; font-weight:700; color:#34d399; margin:0.25rem 0;">
                     ${formatMoney(san.comisionUnica)}
                   </div>
-                  <div style="font-size:0.85rem; color:#94a3b8;">Un solo pago hoy y listo</div>
+                  <div style="font-size:0.85rem; color:#94a3b8;">Se paga completo solo en la primera cuota</div>
                 </div>
               </label>
             </div>
 
-            <!-- Explicación de la comisión -->
             <div style="background:rgba(14,165,233,0.08); border:1px solid rgba(14,165,233,0.2); border-radius:0.9rem; padding:1rem; margin-bottom:1.5rem;">
               <div style="font-weight:600; font-size:0.9rem; margin-bottom:0.4rem; color:#38bdf8;">¿Para qué es la comisión?</div>
               <div style="font-size:0.85rem; color:#94a3b8; line-height:1.45;">
@@ -239,20 +313,54 @@ window.confirmarUnirse = function(sanId) {
   const san = sanes.find(s => s.id === sanId);
   if (!san) return;
 
+  const currentUser = JSON.parse(localStorage.getItem('ciclosan_current_user'));
+
+  const yaEstaEnOtro = getMemberships().some(m => m.userId === currentUser.id);
+  if (yaEstaEnOtro) {
+    const html = `
+      <div id="modal-aviso" class="modal-overlay active">
+        <div class="modal-backdrop" onclick="document.getElementById('modal-aviso').remove()"></div>
+        <div class="modal-container">
+          <div class="modal-content" style="max-width:360px; text-align:center; padding:2rem 1.5rem;">
+            <h3 style="font-size:1.15rem; font-weight:700; margin-bottom:0.75rem;">Ya estás en un San</h3>
+            <p style="color:#94a3b8; font-size:0.95rem; margin-bottom:1.5rem;">
+              Solo puedes participar en un San a la vez.
+            </p>
+            <button class="btn-accent" onclick="document.getElementById('modal-aviso').remove()">Entendido</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', html);
+    return;
+  }
+
   const comisionTipo = document.querySelector('input[name="comision"]:checked').value;
   const comisionMonto = comisionTipo === 'fraccionada' 
     ? san.comisionFraccionada 
     : san.comisionUnica;
 
-  const currentUser = JSON.parse(localStorage.getItem('ciclosan_current_user'));
   const turno = assignRandomTurn(sanId, san.maxMiembros);
 
   if (!turno) {
-    alert('Este San ya está lleno');
+    const html = `
+      <div id="modal-aviso" class="modal-overlay active">
+        <div class="modal-backdrop" onclick="document.getElementById('modal-aviso').remove()"></div>
+        <div class="modal-container">
+          <div class="modal-content" style="max-width:360px; text-align:center; padding:2rem 1.5rem;">
+            <h3 style="font-size:1.15rem; font-weight:700; margin-bottom:0.75rem;">San lleno</h3>
+            <p style="color:#94a3b8; font-size:0.95rem; margin-bottom:1.5rem;">
+              Este San ya no tiene cupos disponibles.
+            </p>
+            <button class="btn-accent" onclick="document.getElementById('modal-aviso').remove()">Entendido</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', html);
     return;
   }
 
-  // Guardar membresía
   const memberships = getMemberships();
   memberships.push({
     id: Date.now().toString(),
@@ -266,18 +374,79 @@ window.confirmarUnirse = function(sanId) {
   });
   saveMemberships(memberships);
 
-  // Actualizar San
   san.miembros = (san.miembros || 0) + 1;
+
+  // Multiplicación automática
   if (san.miembros >= san.maxMiembros) {
     san.estado = 'activo';
+
+    const nuevoSan = {
+      id: Date.now().toString() + '-auto',
+      nombre: san.nombre,
+      tipo: san.tipo,
+      monto: san.monto,
+      maxMiembros: san.maxMiembros,
+      miembros: 0,
+      estado: 'abierto',
+      comisionFraccionada: san.comisionFraccionada,
+      comisionUnica: san.comisionUnica,
+      createdAt: new Date().toISOString(),
+      esCopia: true
+    };
+
+    sanes.unshift(nuevoSan);
   }
+
   saveSanes(sanes);
 
   cerrarModalUnirse();
   mostrarRuletaTurno(turno, san.maxMiembros);
 };
 
-// Ruleta para revelar el turno
+// Retirarse del San
+window.retirarmeDelSan = function(membershipId, sanId) {
+  const html = `
+    <div id="modal-retirar" class="modal-overlay active">
+      <div class="modal-backdrop" onclick="document.getElementById('modal-retirar').remove()"></div>
+      <div class="modal-container">
+        <div class="modal-content" style="max-width:360px; text-align:center; padding:2rem 1.5rem;">
+          <h3 style="font-size:1.15rem; font-weight:700; margin-bottom:0.75rem;">¿Retirarte de este San?</h3>
+          <p style="color:#94a3b8; font-size:0.95rem; margin-bottom:1.5rem;">
+            Si te retiras, perderás tu número de turno y podrás unirte a otro San.
+          </p>
+          <div style="display:flex; gap:0.75rem;">
+            <button class="btn-logout" style="flex:1;" onclick="document.getElementById('modal-retirar').remove()">Cancelar</button>
+            <button class="btn-admin" style="flex:1; background:#ef4444;" onclick="confirmarRetiro('${membershipId}', '${sanId}')">Sí, retirarme</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.insertAdjacentHTML('beforeend', html);
+};
+
+window.confirmarRetiro = function(membershipId, sanId) {
+  let memberships = getMemberships().filter(m => m.id !== membershipId);
+  saveMemberships(memberships);
+
+  const sanes = getSanes();
+  const san = sanes.find(s => s.id === sanId);
+  if (san) {
+    san.miembros = Math.max(0, (san.miembros || 0) - 1);
+    if (san.estado === 'activo' && san.miembros < san.maxMiembros) {
+      san.estado = 'abierto';
+    }
+    saveSanes(sanes);
+  }
+
+  document.getElementById('modal-retirar')?.remove();
+
+  const currentUser = JSON.parse(localStorage.getItem('ciclosan_current_user'));
+  renderAvailableSanes(currentUser.id);
+  renderMySanes(currentUser.id);
+};
+
+// Ruleta
 function mostrarRuletaTurno(turnoFinal, max) {
   const html = `
     <div id="modal-ruleta" class="modal-overlay active">

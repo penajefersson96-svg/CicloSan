@@ -429,3 +429,122 @@ body {
   font-size: 1.15rem;
   letter-spacing: -0.02em;
 }
+/* Separación de secciones de Sanes */
+.san-section {
+  margin-bottom: 2.5rem;
+}
+
+.san-section-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-bottom: 0.9rem;
+  color: #94a3b8;
+}
+
+.san-section-title span {
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.san-table-wrapper {
+  overflow-x: auto;
+  background: #0f172a;
+  border-radius: 0.75rem;
+  border: 1px solid #1e293b;
+}
+/* ========== Logo ========== */
+.admin-logo-img {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.7rem;
+  object-fit: cover;
+}
+
+/* ========== Secciones de Sanes ========== */
+.san-section {
+  margin-bottom: 2.5rem;
+}
+
+.san-section-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-bottom: 0.9rem;
+  color: #94a3b8;
+}
+
+.san-section-title span {
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.san-table-wrapper {
+  overflow-x: auto;
+  background: #0f172a;
+  border-radius: 0.75rem;
+  border: 1px solid #1e293b;
+}
+
+.empty-table {
+  text-align: center;
+  color: #64748b;
+  padding: 1.5rem;
+}
+
+/* ========== Modal Crear San ========== */
+.modal-san-content {
+  max-width: 480px;
+}
+
+.modal-header {
+  padding: 1.5rem 1.5rem 0.5rem;
+}
+
+.modal-header h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+.modal-subtitle {
+  font-size: 0.875rem;
+  color: #94a3b8;
+}
+
+.modal-form {
+  padding: 1rem 1.5rem 1.5rem;
+}
+
+.form-select {
+  width: 100%;
+  background: #020617;
+  border: 1px solid #334155;
+  border-radius: 0.75rem;
+  padding: 0.8rem 1rem;
+  color: white;
+  font-size: 0.95rem;
+}
+
+.commission-preview {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.commission-box {
+  background: #020617;
+  border: 1px solid #334155;
+  border-radius: 0.75rem;
+  padding: 0.9rem;
+}
+
+.commission-label {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  margin-bottom: 0.25rem;
+}
+
+.commission-value {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
