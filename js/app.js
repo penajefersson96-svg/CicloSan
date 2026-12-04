@@ -5,7 +5,6 @@
 import { getCurrentSession } from './auth.js';
 
 const userNameEl = document.getElementById('user-name');
-const userCedulaEl = document.getElementById('user-cedula');
 const userAvatarEl = document.getElementById('user-avatar');
 const btnLogout = document.getElementById('btn-logout');
 const availableSanesContainer = document.getElementById('available-sanes');
@@ -117,7 +116,6 @@ async function init() {
 
   const user = session.user;
   userNameEl.textContent = `${user.nombre} ${user.apellido}`;
-  userCedulaEl.textContent = user.cedula;
   userAvatarEl.textContent = user.nombre.charAt(0).toUpperCase();
 
   renderAvailableSanes(user.id);
