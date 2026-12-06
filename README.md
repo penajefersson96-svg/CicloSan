@@ -274,3 +274,9 @@ Empaquetar la misma web como TWA (Trusted Web Activity) o Capacitor. El README y
 - Landing rediseñada (pasos, ejemplo, comisión, reglas, CTA, footer).
 - Correo obligatorio y único en el registro.
 - Mora diaria; el botón de reportar pago ya no se bloquea tras 2 días de atraso.
+
+## 15. Supabase
+- Proyecto: `qaytntwhrrnczyulfejy` (us-east-1). Config en `js/config.js` (solo clave publishable).
+- `supabase/schema.sql`: tablas, RLS, funciones (mora, comisión, retiros). Se ejecuta en SQL Editor.
+- Probado localmente (Postgres): roles protegidos, aislamiento entre usuarios, mora 5%/día, comisión de promotor, retiros.
+- Pendiente: conectar el código (auth, sanes, pagos, admin, promotor) a Supabase.
