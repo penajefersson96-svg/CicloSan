@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CicloSan Admin – Dashboard</title>
+  <meta name="theme-color" content="#0f172a" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/admin.css" />
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="admin-header">
+    <div class="admin-header-left">
+      <img src="/icons/icon-192.png" alt="CicloSan" class="admin-logo-img" />
+      <div>
+        <div class="admin-title">CicloSan</div>
+        <span class="admin-badge">ADMIN</span> <span class="admin-badge" style="background:rgba(16,185,129,0.15);color:#34d399;">v0.1.0</span>
+      </div>
+    </div>
+    <button id="btn-logout-admin" class="btn-logout-admin">Cerrar sesión</button>
+  </header>
+
+  <main class="admin-main">
+    <div id="avisos-turnos" style="display:none;"></div>
+
+    <!-- Estadísticas -->
+    <div class="admin-stats">
+      <div class="stat-card">
+        <div class="stat-label">Sanes Abiertos</div>
+        <div class="stat-value" id="stat-abiertos">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Sanes Activos</div>
+        <div class="stat-value" id="stat-activos">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Participantes</div>
+        <div class="stat-value" id="stat-participantes">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Pendientes</div>
+        <div class="stat-value" id="stat-pendientes">0</div>
+      </div>
+    </div>
+
+    
+    <!-- Navegación Admin -->
+    <div class="admin-nav">
+      <button class="admin-nav-btn active" data-tab="sanes" onclick="mostrarTabAdmin('sanes')">Sanes</button>
+      <button class="admin-nav-btn" data-tab="pagos" onclick="mostrarTabAdmin('pagos')">
+        Reportes
+        <span id="badge-pagos" class="nav-badge" style="display:none;">0</span>
+      </button>
+      <button class="admin-nav-btn" data-tab="participantes" onclick="mostrarTabAdmin('participantes')">Participantes</button>
+      <button class="admin-nav-btn" data-tab="promotores" onclick="mostrarTabAdmin('promotores')">Promotores</button>
+      <button class="admin-nav-btn" data-tab="ajustes" onclick="mostrarTabAdmin('ajustes')">Ajustes</button>
+    </div>
+
+    
+      <div id="tab-sanes" class="admin-tab active">
+        <div class="section-header">
+          <h2>Sanes</h2>
+          <button class="btn-create" id="btn-create-san">+ Crear nuevo San</button>
+        </div>
+
+        <div class="san-section">
+          <h3 class="san-section-title">Disponibles <span>(creados, sin participantes)</span></h3>
+          <div class="san-table-wrapper">
+            <table class="sanes-table">
+              <thead><tr><th>Nombre</th><th>Tipo</th><th>Monto</th><th>Cupos</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody id="sanes-disponibles"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="san-section">
+          <h3 class="san-section-title">En llenado <span>(ya tienen participantes)</span></h3>
+          <div class="san-table-wrapper">
+            <table class="sanes-table">
+              <thead><tr><th>Nombre</th><th>Tipo</th><th>Monto</th><th>Cupos</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody id="sanes-llenado"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="san-section">
+          <h3 class="san-section-title">Activos <span>(ciclo en curso)</span></h3>
+          <div class="san-table-wrapper">
+            <table class="sanes-table">
+              <thead><tr><th>Nombre</th><th>Tipo</th><th>Monto</th><th>Cupos</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody id="sanes-activos"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-pagos" class="admin-tab">
+        <div class="section-header"><h2>Reportes de pago</h2></div>
+        <div class="san-table-wrapper">
+          <table class="sanes-table">
+            <thead>
+              <tr>
+                <th>Participante</th>
+                <th>San</th>
+                <th>Monto</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-pagos">
+              <tr><td colspan="5" class="empty-table">No hay reportes</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="tab-participantes" class="admin-tab">
+        <div class="section-header"><h2>Participantes</h2></div>
+        <div class="form-group" style="margin-bottom:0.85rem;">
+          <input type="search" id="buscar-participante" placeholder="Buscar por nombre o cédula..." oninput="filtrarParticipantes()" style="width:100%;background:#020617;border:1px solid #334155;color:#f1f5f9;border-radius:0.75rem;padding:0.75rem 1rem;" />
+        </div>
+        <div id="lista-participantes" class="participants-list"></div>
+      </div>
+
+      <div id="tab-promotores" class="admin-tab">
+        <div class="section-header">
+          <h2>Promotores</h2>
+          <button class="btn-create" onclick="abrirModalPromotor()">+ Crear promotor</button>
+        </div>
+        <div id="lista-promotores" class="participants-list"></div>
+        <div class="section-header" style="margin-top:1.5rem;"><h2>Solicitudes de retiro</h2></div>
+        <div class="san-table-wrapper">
+          <table class="sanes-table">
+            <thead>
+              <tr>
+                <th>Promotor</th>
+                <th>Monto</th>
+                <th>Fecha</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-retiros">
+              <tr><td colspan="5" class="empty-table">No hay solicitudes</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="tab-ajustes" class="admin-tab">
+        <div class="section-header"><h2>Ajustes del administrador</h2></div>
+        <div class="perfil-card" style="background:#0f172a;border:1px solid #1e293b;border-radius:1rem;padding:1.25rem;max-width:480px;">
+          <div class="form-group">
+            <label>Usuario</label>
+            <input type="text" id="admin-user-cfg" />
+          </div>
+          <div class="form-group">
+            <label>Correo</label>
+            <input type="email" id="admin-email-cfg" placeholder="para recuperar acceso" />
+          </div>
+          <div class="form-group">
+            <label>Clave actual</label>
+            <input type="password" id="admin-pass-actual" />
+          </div>
+          <div class="form-group">
+            <label>Nueva clave</label>
+            <input type="password" id="admin-pass-nueva" placeholder="Dejar vacío si no cambia" />
+          </div>
+          <div class="form-group">
+            <label>Datos de pago (Pago Móvil)</label>
+            <input type="text" id="admin-pago-banco" placeholder="Banco ej. 0105 Mercantil" />
+          </div>
+          <div class="form-group">
+            <input type="text" id="admin-pago-cedula" placeholder="Cédula" />
+          </div>
+          <div class="form-group">
+            <input type="text" id="admin-pago-telefono" placeholder="Teléfono" />
+          </div>
+          <button class="btn-admin" onclick="guardarAjustesAdmin()">Guardar ajustes</button>
+        </div>
+        <p style="margin-top:1.25rem;color:#64748b;font-size:0.8rem;">CicloSan Admin · v0.1.0</p>
+      </div>
+
+  </main>
+
+  <!-- Modal Crear / Editar -->
+  <div id="modal-san" class="modal-overlay">
+    <div class="modal-backdrop" id="modal-san-backdrop"></div>
+    <div class="modal-container">
+      <div class="modal-content modal-san-content">
+        <button id="modal-san-close" class="modal-close">×</button>
+
+        <div class="modal-header">
+          <h2 id="modal-san-title">Crear nuevo San</h2>
+          <p class="modal-subtitle">Los montos solo se pueden modificar si el San aún no tiene participantes.</p>
+        </div>
+
+        <form id="form-san" class="modal-form">
+          <div class="form-group">
+            <label for="san-nombre">Nombre del San</label>
+            <input type="text" id="san-nombre" required placeholder="Ej: Ciclo Rápido #01" />
+          </div>
+
+          <div class="form-group">
+            <label for="san-tipo">Tipo de San</label>
+            <select id="san-tipo" required class="form-select">
+              <option value="rapido">Rápido (5 personas) – Semanal</option>
+              <option value="lento">Lento (10 personas) – Semanal</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="san-monto">Monto de la cuota (Bs)</label>
+            <input type="text" id="san-monto" required inputmode="decimal" placeholder="0,00" autocomplete="off" />
+          </div>
+
+          <div class="commission-preview">
+            <div class="commission-box">
+              <div class="commission-label">Comisión fraccionada</div>
+              <div id="preview-fraccionada" class="commission-value">Bs 0,00</div>
+            </div>
+            <div class="commission-box">
+              <div class="commission-label">Comisión de una vez</div>
+              <div id="preview-unica" class="commission-value">Bs 0,00</div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-admin" id="btn-save-san">Crear San</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/admin.js"></script>
+  <script src="../js/navigation.js"></script>
+</body>
+</html>

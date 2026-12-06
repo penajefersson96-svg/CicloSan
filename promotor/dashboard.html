@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CicloSan – Panel Promotor</title>
+  <meta name="theme-color" content="#0f172a" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/promotor.css" />
+</head>
+<body>
+  <header class="promo-header">
+    <div class="promo-brand">
+      <img src="/icons/icon-192.png" alt="" class="promo-header-logo" />
+      <div>
+        <div class="promo-brand-name">CicloSan Promotor</div>
+        <div id="promo-name" class="promo-brand-sub">Hola</div>
+      </div>
+    </div>
+    <button class="btn-logout-promo" id="btn-logout-promo">Salir</button>
+  </header>
+
+  <nav class="promo-tabs">
+    <button class="promo-tab active" data-tab="invitados" onclick="mostrarTabPromo('invitados')">Invitados</button>
+    <button class="promo-tab" data-tab="saldo" onclick="mostrarTabPromo('saldo')">Saldo</button>
+    <button class="promo-tab" data-tab="historial" onclick="mostrarTabPromo('historial')">Historial</button>
+    <button class="promo-tab" data-tab="ajustes" onclick="mostrarTabPromo('ajustes')">Ajustes</button>
+  </nav>
+
+  <main class="promo-main">
+    <!-- INVITADOS -->
+    <section id="tab-invitados" class="promo-tab-panel active">
+      <div class="promo-card">
+        <h3 class="promo-card-title">Tu enlace de invitación</h3>
+        <div class="promo-codigo-box">
+          Código: <strong id="promo-codigo">—</strong>
+        </div>
+        <input type="text" id="promo-link" readonly class="promo-link-input" />
+        <p id="promo-link-help" class="promo-help"></p>
+        <div style="display:flex;flex-direction:column;gap:0.5rem;margin-top:0.35rem;">
+          <button class="btn-promo" onclick="copiarLinkPromo()">Copiar enlace</button>
+          <button class="btn-promo-outline" onclick="compartirInvitacionPromo()">Compartir invitación</button>
+          <button class="btn-promo-outline" onclick="verTarjetaInvitacion()">Ver / descargar tarjeta</button>
+        </div>
+      </div>
+
+      <div class="promo-stats-row">
+        <div class="promo-stat"><div class="promo-stat-val" id="promo-regs">0</div><div class="promo-stat-label">Registrados</div></div>
+        <div class="promo-stat"><div class="promo-stat-val" id="promo-jugando">0</div><div class="promo-stat-label">Jugando</div></div>
+      </div>
+
+      <div class="promo-card">
+        <h3 class="promo-card-title">Invitados registrados</h3>
+        <div id="promo-lista-registrados" class="promo-list"></div>
+      </div>
+
+      <div class="promo-card">
+        <h3 class="promo-card-title">Jugando ahora</h3>
+        <div id="promo-cartera" class="promo-list"></div>
+      </div>
+    </section>
+
+    <!-- SALDO -->
+    <section id="tab-saldo" class="promo-tab-panel">
+      <div class="promo-card promo-saldo-card">
+        <div class="promo-saldo-label">Saldo disponible (cartera)</div>
+        <div class="promo-saldo-valor" id="promo-saldo">Bs 0,00</div>
+        <p class="promo-help">Ganas tu comisión cuando el referido termina el San completo.</p>
+      </div>
+      <div class="promo-card">
+        <h3 class="promo-card-title">Solicitar retiro</h3>
+        <div class="form-group">
+          <label>Monto a retirar (Bs)</label>
+          <input type="text" id="retiro-monto" inputmode="decimal" placeholder="0,00" />
+        </div>
+        <button class="btn-promo" id="btn-retirar" onclick="solicitarRetiro()">Solicitar retiro</button>
+        <p class="promo-help">El pago puede tardar hasta 1 día en procesarse.</p>
+      </div>
+    </section>
+
+    <!-- HISTORIAL -->
+    <section id="tab-historial" class="promo-tab-panel">
+      <div class="promo-card">
+        <h3 class="promo-card-title">Historial de retiros</h3>
+        <div id="promo-historial" class="promo-list"></div>
+      </div>
+      <div class="promo-card">
+        <h3 class="promo-card-title">Comisiones ganadas</h3>
+        <div id="promo-historial-comisiones" class="promo-list"></div>
+      </div>
+    </section>
+
+    <!-- AJUSTES -->
+    <section id="tab-ajustes" class="promo-tab-panel">
+      <div class="promo-card">
+        <h3 class="promo-card-title">Correo (para recuperar clave)</h3>
+        <div class="form-group"><label>Correo electrónico</label><input type="email" id="promo-email" placeholder="correo@ejemplo.com" /></div>
+        <button class="btn-promo-outline" onclick="guardarEmailPromo()">Guardar correo</button>
+      </div>
+      <div class="promo-card">
+        <h3 class="promo-card-title">Datos de pago</h3>
+        <div id="promo-datos-pago"></div>
+      </div>
+      <div class="promo-card">
+        <h3 class="promo-card-title">Cambiar clave</h3>
+        <div class="form-group"><label>Clave actual</label><input type="password" id="promo-clave-actual" /></div>
+        <div class="form-group"><label>Nueva clave</label><input type="password" id="promo-clave-nueva" /></div>
+        <div class="form-group"><label>Repetir nueva clave</label><input type="password" id="promo-clave-nueva2" /></div>
+        <button class="btn-promo-outline" onclick="cambiarClavePromo()">Guardar clave</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/promotor.js"></script>
+  <script src="../js/navigation.js"></script>
+</body>
+</html>

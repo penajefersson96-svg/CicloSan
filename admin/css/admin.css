@@ -1,0 +1,834 @@
+/* ========================================
+   CicloSan - Estilos del Panel Admin
+   ======================================== */
+
+:root {
+  --primary-500: #0ea5e9;
+  --primary-600: #0284c7;
+  --accent-500: #10b981;
+  --slate-800: #1e293b;
+  --slate-900: #0f172a;
+  --slate-950: #020617;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background-color: var(--slate-950);
+  color: #f1f5f9;
+  min-height: 100vh;
+}
+
+/* ---------- Login Admin ---------- */
+.admin-login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: radial-gradient(ellipse at top, #0f172a 0%, #020617 70%);
+}
+
+.admin-login-card {
+  background: var(--slate-900);
+  border: 1px solid var(--slate-800);
+  border-radius: 1.25rem;
+  padding: 2.5rem 2rem;
+  width: 100%;
+  max-width: 400px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+
+.admin-logo {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.admin-logo-icon {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #0ea5e9, #10b981);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1.5rem;
+  color: white;
+  margin-bottom: 0.75rem;
+}
+
+.admin-logo h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.admin-logo p {
+  color: #94a3b8;
+  font-size: 0.875rem;
+  margin-top: 0.25rem;
+}
+
+.form-group {
+  margin-bottom: 1.25rem;
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #cbd5e1;
+  margin-bottom: 0.4rem;
+}
+
+.form-group input {
+  width: 100%;
+  background: var(--slate-950);
+  border: 1px solid #334155;
+  border-radius: 0.75rem;
+  padding: 0.8rem 1rem;
+  font-size: 0.95rem;
+  color: white;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.form-group input:focus {
+  border-color: var(--primary-500);
+}
+
+.btn-admin {
+  width: 100%;
+  background: var(--primary-600);
+  color: white;
+  border: none;
+  padding: 0.9rem;
+  border-radius: 0.75rem;
+  font-weight: 600;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-admin:hover {
+  background: var(--primary-500);
+}
+
+.admin-footer {
+  text-align: center;
+  margin-top: 1.5rem;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+/* ---------- Dashboard Admin ---------- */
+.admin-header {
+  background: var(--slate-900);
+  border-bottom: 1px solid var(--slate-800);
+  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.admin-header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.admin-header-left .logo-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.6rem;
+  background: linear-gradient(135deg, #0ea5e9, #10b981);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: white;
+}
+
+.admin-title {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.admin-badge {
+  background: rgba(14, 165, 233, 0.15);
+  color: #38bdf8;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.2rem 0.5rem;
+  border-radius: 9999px;
+}
+
+.btn-logout-admin {
+  background: transparent;
+  border: 1px solid #334155;
+  color: #94a3b8;
+  padding: 0.4rem 0.9rem;
+  border-radius: 0.5rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.btn-logout-admin:hover {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.admin-main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+@media (min-width: 768px) {
+  .admin-stats {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.stat-card {
+  background: var(--slate-900);
+  border: 1px solid var(--slate-800);
+  border-radius: 1rem;
+  padding: 1.25rem;
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  margin-bottom: 0.35rem;
+}
+
+.stat-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.section-header h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.btn-create {
+  background: var(--accent-500);
+  color: white;
+  border: none;
+  padding: 0.6rem 1.1rem;
+  border-radius: 0.6rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.btn-create:hover {
+  background: #059669;
+}
+
+.sanes-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--slate-900);
+  border-radius: 1rem;
+  overflow: hidden;
+  border: 1px solid var(--slate-800);
+}
+
+.sanes-table th,
+.sanes-table td {
+  padding: 1rem;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.sanes-table th {
+  background: #1e293b;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.sanes-table tr {
+  border-bottom: 1px solid var(--slate-800);
+}
+
+.sanes-table tr:last-child {
+  border-bottom: none;
+}
+
+.badge-estado {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  border-radius: 9999px;
+}
+
+.badge-abierto {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+}
+
+.badge-activo {
+  background: rgba(14, 165, 233, 0.15);
+  color: #38bdf8;
+}
+
+.badge-cerrado {
+  background: rgba(100, 116, 139, 0.2);
+  color: #94a3b8;
+}
+
+.actions-btn {
+  background: transparent;
+  border: 1px solid #334155;
+  color: #cbd5e1;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.4rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+  margin-right: 0.3rem;
+}
+
+.actions-btn:hover {
+  border-color: var(--primary-500);
+  color: var(--primary-400);
+}
+/* ========== Modal crear San ========== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+}
+
+.modal-overlay.active {
+  display: block;
+}
+
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(4px);
+}
+
+.modal-container {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.modal-content {
+  background: var(--slate-900);
+  border: 1px solid var(--slate-800);
+  border-radius: 1rem;
+  width: 100%;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  position: relative;
+  overflow: hidden;
+}
+
+.modal-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  color: #94a3b8;
+  font-size: 1.25rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+.modal-close:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+}
+/* Password wrapper (igual que en la app de usuarios) */
+.password-wrapper {
+  position: relative;
+}
+
+.password-wrapper input {
+  padding-right: 3rem;
+  width: 100%;
+}
+
+.toggle-password {
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toggle-password:hover {
+  color: #e2e8f0;
+}
+/* Logo más grande en login */
+.admin-logo-icon {
+  width: 4.5rem !important;
+  height: 4.5rem !important;
+  border-radius: 1.2rem !important;
+  font-size: 1.8rem !important;
+}
+
+.admin-logo img {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 1.2rem;
+  object-fit: cover;
+}
+
+/* Mejor espaciado del header */
+.admin-header-left {
+  gap: 0.9rem;
+}
+
+.admin-title {
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+/* Separación de secciones de Sanes */
+.san-section {
+  margin-bottom: 2.5rem;
+}
+
+.san-section-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-bottom: 0.9rem;
+  color: #94a3b8;
+}
+
+.san-section-title span {
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.san-table-wrapper {
+  overflow-x: auto;
+  background: #0f172a;
+  border-radius: 0.75rem;
+  border: 1px solid #1e293b;
+}
+/* ========== Logo ========== */
+.admin-logo-img {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.7rem;
+  object-fit: cover;
+}
+
+/* ========== Secciones de Sanes ========== */
+.san-section {
+  margin-bottom: 2.5rem;
+}
+
+.san-section-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-bottom: 0.9rem;
+  color: #94a3b8;
+}
+
+.san-section-title span {
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.san-table-wrapper {
+  overflow-x: auto;
+  background: #0f172a;
+  border-radius: 0.75rem;
+  border: 1px solid #1e293b;
+}
+
+.empty-table {
+  text-align: center;
+  color: #64748b;
+  padding: 1.5rem;
+}
+
+/* ========== Modal Crear San ========== */
+.modal-san-content {
+  max-width: 480px;
+}
+
+.modal-header {
+  padding: 1.5rem 1.5rem 0.5rem;
+}
+
+.modal-header h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+.modal-subtitle {
+  font-size: 0.875rem;
+  color: #94a3b8;
+}
+
+.modal-form {
+  padding: 1rem 1.5rem 1.5rem;
+}
+
+.form-select {
+  width: 100%;
+  background: #020617;
+  border: 1px solid #334155;
+  border-radius: 0.75rem;
+  padding: 0.8rem 1rem;
+  color: white;
+  font-size: 0.95rem;
+}
+
+.commission-preview {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.commission-box {
+  background: #020617;
+  border: 1px solid #334155;
+  border-radius: 0.75rem;
+  padding: 0.9rem;
+}
+
+.commission-label {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  margin-bottom: 0.25rem;
+}
+
+.commission-value {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+/* Admin nav tabs */
+.admin-nav {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid #1e293b;
+  padding-bottom: 0.75rem;
+}
+.admin-nav-btn {
+  background: transparent;
+  border: 1px solid #334155;
+  color: #94a3b8;
+  padding: 0.55rem 1rem;
+  border-radius: 0.65rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.admin-nav-btn.active {
+  background: rgba(14, 165, 233, 0.12);
+  border-color: #0ea5e9;
+  color: #38bdf8;
+}
+.nav-badge {
+  background: #ef4444;
+  color: white;
+  font-size: 0.7rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.admin-tab { display: none; }
+.admin-tab.active { display: block; }
+.btn-sm {
+  background: #1e293b;
+  border: 1px solid #334155;
+  color: #e2e8f0;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.4rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+  margin-right: 0.25rem;
+}
+.btn-sm.btn-ok { background: #059669; border-color: #059669; color: white; }
+.btn-sm.btn-no { background: #ef4444; border-color: #ef4444; color: white; }
+.estado-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  text-transform: capitalize;
+}
+.estado-pendiente { background: rgba(245,158,11,0.15); color: #fbbf24; }
+.estado-ok { background: rgba(16,185,129,0.15); color: #34d399; }
+.estado-no { background: rgba(239,68,68,0.15); color: #f87171; }
+
+
+/* Detalles legibles */
+.detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.detail-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid #1e293b;
+}
+.detail-item:last-child { border-bottom: none; }
+.detail-k {
+  color: #94a3b8;
+  font-size: 0.88rem;
+  flex-shrink: 0;
+  min-width: 7.5rem;
+}
+.detail-v {
+  font-weight: 600;
+  text-align: right;
+  color: #f1f5f9;
+  word-break: break-word;
+}
+.detail-v.highlight {
+  color: #38bdf8;
+  font-size: 1.05rem;
+}
+
+.participant-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #1e293b;
+}
+.participant-detail-label {
+  color: #94a3b8;
+  font-size: 0.88rem;
+  min-width: 8rem;
+  flex-shrink: 0;
+}
+.participant-detail-value {
+  font-weight: 600;
+  text-align: right;
+  color: #f1f5f9;
+}
+
+/* Custom selects dark in admin */
+.admin-main select,
+.modal-content select {
+  background: #020617 !important;
+  color: #f1f5f9 !important;
+  border: 1px solid #334155 !important;
+  border-radius: 0.65rem;
+  padding: 0.7rem 0.85rem;
+}
+
+
+/* Responsive Admin */
+html, body { overflow-x: hidden; max-width: 100vw; }
+.admin-main {
+  padding: 1rem;
+  max-width: 1100px;
+  margin: 0 auto;
+  width: 100%;
+}
+.admin-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.admin-nav-btn {
+  font-size: 0.8rem;
+  padding: 0.5rem 0.75rem;
+}
+.admin-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+@media (min-width: 768px) {
+  .admin-stats { grid-template-columns: repeat(4, 1fr); }
+  .admin-nav-btn { font-size: 0.9rem; }
+}
+.san-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 0.75rem;
+  border: 1px solid #1e293b;
+}
+.sanes-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  background: #0f172a;
+}
+.sanes-table th, .sanes-table td {
+  padding: 0.75rem 0.65rem;
+  text-align: left;
+  font-size: 0.85rem;
+  border-bottom: 1px solid #1e293b;
+  white-space: nowrap;
+}
+.sanes-table th {
+  color: #94a3b8;
+  font-weight: 600;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* Selects oscuros (evitar blancos del sistema en Android a veces no se puede 100%, forzamos tema) */
+select, input, textarea, button {
+  color-scheme: dark;
+}
+select {
+  background: #020617 !important;
+  color: #f1f5f9 !important;
+  border: 1px solid #334155 !important;
+  border-radius: 0.65rem;
+  padding: 0.65rem 0.5rem;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2394a3b8' d='M1 1l5 5 5-5'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.6rem center !important;
+  padding-right: 1.8rem !important;
+}
+select option {
+  background: #0f172a;
+  color: #f1f5f9;
+}
+
+.custom-select { position: relative; width: 100%; }
+.custom-select-trigger {
+  width: 100%; background: #020617; border: 1px solid #334155; border-radius: 0.75rem;
+  padding: 0.8rem 1rem; color: #f1f5f9; display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+}
+.custom-select-options {
+  display: none; position: absolute; top: 110%; left: 0; right: 0; background: #0f172a;
+  border: 1px solid #334155; border-radius: 0.75rem; max-height: 220px; overflow-y: auto; z-index: 40;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+}
+.custom-select-options.open { display: block; }
+.custom-select-option {
+  padding: 0.75rem 1rem; cursor: pointer; font-size: 0.9rem; color: #e2e8f0; border-bottom: 1px solid #1e293b;
+}
+.custom-select-option:last-child { border-bottom: none; }
+.custom-select-option:active { background: rgba(14,165,233,0.15); color: #38bdf8; }
+
+.participants-list { display:flex; flex-direction:column; gap:0.55rem; }
+.participant-row {
+  display:flex; justify-content:space-between; align-items:center;
+  background:#0f172a; border:1px solid #1e293b; border-radius:0.85rem;
+  padding:0.95rem 1rem; cursor:pointer;
+}
+.participant-row:active { border-color:#0ea5e9; }
+.participant-row-name { font-weight:600; font-size:0.95rem; }
+.participant-row-meta { font-size:0.8rem; color:#94a3b8; margin-top:0.15rem; }
+.participant-row-arrow { color:#64748b; font-size:1.4rem; font-weight:300; }
+.cuota-item.cobrado { border-color: rgba(16,185,129,0.5); }
+
+.detail-section-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #38bdf8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 1rem 0 0.35rem;
+}
+.modal-content {
+  max-height: 90vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.detail-v {
+  max-width: 58%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.aviso-turnos-card {
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 1rem;
+  padding: 1rem;
+  margin: 0.75rem 0 1rem;
+}
+.aviso-turnos-title {
+  font-weight: 700;
+  color: #fbbf24;
+  margin-bottom: 0.75rem;
+  font-size: 0.95rem;
+}
+.aviso-turno-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  background: #0f172a;
+  border-radius: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 0.5rem;
+  cursor: pointer;
+}
+.aviso-turno-name { font-weight: 600; }
+.aviso-turno-meta { font-size: 0.8rem; color: #94a3b8; margin-top: 0.15rem; }
+
+/* Evitar selección/copia accidental de texto */
+body, .app-main, .promo-main, .admin-main, .modal-content {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input, textarea, select, [contenteditable="true"], .allow-select, #promo-link, code {
+  -webkit-user-select: text;
+  user-select: text;
+}
