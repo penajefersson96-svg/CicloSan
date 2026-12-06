@@ -388,7 +388,7 @@ window.confirmarUnirse = function(sanId) {
 
   const memberships = getMemberships();
   memberships.push({
-    id: Date.now().toString(),
+    id: csUid(),
     userId: currentUser.id,
     sanId: san.id,
     turno: turno,
@@ -406,7 +406,7 @@ window.confirmarUnirse = function(sanId) {
     san.lleno = true;
 
     const nuevoSan = {
-      id: Date.now().toString() + '-auto',
+      id: csUid() + '-auto',
       nombre: san.nombre,
       tipo: san.tipo,
       monto: san.monto,

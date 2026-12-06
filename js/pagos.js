@@ -1,3 +1,6 @@
+// Mora: porcentaje de la cuota semanal por cada día de atraso (desde el 2º día)
+const MORA_PCT_DIA = 0.05;
+
 
 function diasHastaFecha(fechaStr) {
   if (!fechaStr) return null;
@@ -17,20 +20,20 @@ function ventanaPagoAbierta(san, cuotaNumero) {
   fechaCuota.setDate(base.getDate() + (n - 1) * 7);
   const hoy = hoyVE();
   const dias = Math.round((fechaCuota - hoy) / 86400000);
-  // 3 días antes hasta 2 días después (mora)
-  return dias <= 3 && dias >= -2;
+  // Desde 3 días antes y sin límite después: la mora corre hasta que pague
+  return dias <= 3;
 }
 
 function getAdminPagoData() {
   try {
     const cfg = JSON.parse(localStorage.getItem('ciclosan_admin_config') || '{}');
     return {
-      banco: cfg.pagoBanco || '0105 - Banco Mercantil',
-      cedula: cfg.pagoCedula || 'V29951589',
-      telefono: cfg.pagoTelefono || '0424-2300131'
+      banco: cfg.pagoBanco || '',
+      cedula: cfg.pagoCedula || '',
+      telefono: cfg.pagoTelefono || ''
     };
   } catch (e) {
-    return { banco: '0105 - Banco Mercantil', cedula: 'V29951589', telefono: '0424-2300131' };
+    return { banco: '', cedula: '', telefono: '' };
   }
 }
 
@@ -262,16 +265,20 @@ function renderPagos(userId) {
     const base = parseFechaVE(san.fechaInicio);
     const fechaCuota = new Date(base);
     fechaCuota.setDate(base.getDate() + (cuotaActual - 1) * 7);
-    const hoy = hoyVE();
-    const diasAtraso = Math.floor((hoy - fechaCuota) / 86400000);
-    // Ventana: pagar desde 3 días antes. Mora desde día +1 después de fecha de pago.
-    // Reglas: 1er día mora gratis (primera vez conceptual), 2do día 5%, repeticiones más adelante.
-    // Implementación v1 simple:
-    // día 1 de atraso: 0%
-    // día 2+: 5% de la cuota
+    // Si ya reportó el pago, la mora se congela en la fecha del reporte
+    let fechaRef = hoyVE();
+    if (reportePendienteActual && reportePendienteActual.createdAt) {
+      const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .format(new Date(reportePendienteActual.createdAt));
+      fechaRef = parseFechaVE(ymd);
+    }
+    const diasAtraso = Math.floor((fechaRef - fechaCuota) / 86400000);
+    // Reglas: día 1 de atraso sin cargo. Desde el día 2 se cobra MORA_PCT_DIA de la cuota
+    // por cada día de atraso (sin contar el primero) hasta que pague.
     if (diasAtraso >= 2) {
-      moraMonto = cuotaSemanal * 0.05;
-      moraDetalle = ` + Mora (5%): ${formatMoney(moraMonto)}`;
+      const diasMora = diasAtraso - 1;
+      moraMonto = cuotaSemanal * MORA_PCT_DIA * diasMora;
+      moraDetalle = ` + Mora (${diasMora} ${diasMora === 1 ? 'día' : 'días'} × ${MORA_PCT_DIA * 100}%): ${formatMoney(moraMonto)}`;
       montoEstaSemana += moraMonto;
     } else if (diasAtraso === 1) {
       moraDetalle = ' · 1 día de atraso (sin mora aún)';
@@ -439,10 +446,15 @@ window.abrirModalReportarPago = function(membershipId, monto, cuotaNumero) {
                 Datos para Pago Móvil
               </div>
               <div style="font-size:0.9rem; line-height:1.6;">
-                <div><strong>Banco:</strong> Mercantil</div>
-                <div><strong>Código:</strong> 0105</div>
-                <div><strong>Cédula:</strong> V29951589</div>
-                <div><strong>Teléfono:</strong> 0424-2300131</div>
+                ${(() => {
+                  const d = getAdminPagoData();
+                  if (!d.banco && !d.cedula && !d.telefono) {
+                    return '<div style="color:#fbbf24;">El administrador aún no ha configurado los datos de pago.</div>';
+                  }
+                  return `<div><strong>Banco:</strong> ${d.banco}</div>
+                <div><strong>Cédula:</strong> ${d.cedula}</div>
+                <div><strong>Teléfono:</strong> ${d.telefono}</div>`;
+                })()}
               </div>
             </div>
 
@@ -612,7 +624,7 @@ window.enviarReportePago = function(membershipId) {
   const cuotaNum = (memActual ? (memActual.cuotasPagadas || 0) : 0) + 1;
 
   const nuevoReporte = {
-    id: Date.now().toString(),
+    id: csUid(),
     membershipId: membershipId,
     userId: JSON.parse(localStorage.getItem('ciclosan_current_user')).id,
     referencia: referencia,

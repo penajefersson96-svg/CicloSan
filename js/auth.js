@@ -14,9 +14,17 @@ function saveUsers(users) {
 /**
  * Registrar nuevo usuario (localStorage)
  */
-export async function register({ nombre, apellido, cedula, telefono, password, email, pais, referredBy }) {
+export async function register({ nombre, apellido, cedula, telefono, password, email, pais, referredBy, aceptoTerminos }) {
   const users = getUsers();
   
+  const emailNorm = String(email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailNorm)) {
+    throw new Error('El correo es obligatorio y debe ser válido');
+  }
+  if (users.find(u => !u.eliminado && String(u.email || '').toLowerCase() === emailNorm)) {
+    throw new Error('Ya existe una cuenta con ese correo');
+  }
+
   const cedNorm = cedula.toUpperCase();
   const ban = JSON.parse(localStorage.getItem('ciclosan_banlist') || '[]');
   if (ban.includes(cedNorm) || ban.includes(cedNorm.replace(/\D/g, ''))) {
@@ -33,15 +41,16 @@ export async function register({ nombre, apellido, cedula, telefono, password, e
   }
   
   const newUser = {
-    id: 'user-' + Date.now(),
+    id: 'user-' + csUid(),
     nombre,
     apellido,
     cedula: cedula.toUpperCase(),
     telefono: telefono.replace(/\D/g, ''),
     password, // En producción esto iría hasheado
-    email: email || null,
+    email: emailNorm,
     pais: pais || 'Venezuela',
     referredBy: referredBy || null,
+    terminosAceptados: aceptoTerminos ? { version: '1.0', at: new Date().toISOString() } : null,
     createdAt: new Date().toISOString()
   };
   
@@ -77,12 +86,16 @@ export async function login(identifier, password) {
 
   const users = getUsers();
   
-  const cleanIdentifier = identifier.trim().toUpperCase().replace(/\D/g, '');
+  const rawId = identifier.trim().toUpperCase().replace(/[\s-]/g, '');
+  const cleanIdentifier = rawId.replace(/\D/g, '');
+  const tieneLetra = /^[VEPJG]/.test(rawId);
   
   const user = users.find(u => {
-    const cleanCedula = u.cedula.replace(/\D/g, '');
-    const cleanTelefono = u.telefono.replace(/\D/g, '');
-    return (cleanCedula === cleanIdentifier || cleanTelefono === cleanIdentifier) && u.password === password;
+    const cedulaNorm = String(u.cedula || '').toUpperCase().replace(/[\s-]/g, '');
+    const cleanCedula = cedulaNorm.replace(/\D/g, '');
+    const cleanTelefono = String(u.telefono || '').replace(/\D/g, '');
+    const okCedula = tieneLetra ? cedulaNorm === rawId : cleanCedula === cleanIdentifier;
+    return (okCedula || cleanTelefono === cleanIdentifier) && u.password === password;
   });
   
   if (!user) {

@@ -192,7 +192,7 @@ formSan.addEventListener('submit', function (e) {
     }
   } else {
     sanes.unshift({
-      id: Date.now().toString(),
+      id: csUid(),
       nombre: nombre,
       tipo: tipo,
       monto: monto,
@@ -674,11 +674,11 @@ function mostrarAvisoAdmin(msg) {
 function getAdminConfig() {
   const def = {
     usuario: 'admin',
-    password: 'admin123',
+    password: 'ciclosan2025', // TEMPORAL: igual que admin-config.js. Se elimina al migrar a Supabase
     email: '',
-    pagoBanco: '0105 - Banco Mercantil',
-    pagoCedula: 'V29951589',
-    pagoTelefono: '0424-2300131'
+    pagoBanco: '',
+    pagoCedula: '',
+    pagoTelefono: ''
   };
   try {
     return { ...def, ...JSON.parse(localStorage.getItem('ciclosan_admin_config') || '{}') };
@@ -891,7 +891,7 @@ window.guardarPromotor = function() {
   const list = getPromotores();
   const codigo = codigoPromotor();
   list.push({
-    id: 'promo-' + Date.now(),
+    id: 'promo-' + csUid(),
     nombre, apellido,
     documento: tipo + docNum,
     telefono: prefijo + tel,
@@ -1066,7 +1066,7 @@ window.confirmarPagoRetiro = function(retiroId) {
   }
 
   const factura = {
-    id: 'FAC-P-' + Date.now(),
+    id: 'FAC-P-' + csUid(),
     tipo: 'retiro_promotor',
     fecha: new Date().toISOString(),
     beneficiario: ((p.nombre || '') + ' ' + (p.apellido || '')).trim(),
@@ -1093,7 +1093,7 @@ window.confirmarPagoRetiro = function(retiroId) {
   if (pi !== -1) {
     promos[pi].notificaciones = promos[pi].notificaciones || [];
     promos[pi].notificaciones.unshift({
-      id: 'notif-' + Date.now(),
+      id: 'notif-' + csUid(),
       tipo: 'pago_retiro',
       titulo: 'Pago de retiro recibido',
       mensaje: 'Se acreditó un retiro de ' + formatMoney(monto) + '. Toca para ver la factura.',
@@ -1340,7 +1340,7 @@ window.generarFacturaTurno = function(membershipId) {
   const user = getUsers().find(u => u.id === mem.userId) || {};
   const san = getSanes().find(s => s.id === mem.sanId) || {};
   const factura = {
-    id: 'FAC-' + Date.now(),
+    id: 'FAC-' + csUid(),
     membershipId,
     userId: mem.userId,
     beneficiario: ((user.nombre || '') + ' ' + (user.apellido || '')).trim(),

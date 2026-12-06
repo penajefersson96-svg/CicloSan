@@ -1,16 +1,23 @@
-const CACHE = 'ciclosan-v0.1.5';
+const CACHE = 'ciclosan-v0.2.3';
 const ASSETS = [
   '/',
   '/index.html',
   '/app.html',
   '/pagos.html',
   '/perfil.html',
+  '/terminos.html',
+  '/privacidad.html',
   '/css/styles.css',
+  '/css/legal.css',
   '/js/main.js',
   '/js/auth.js',
+  '/js/app.js',
   '/js/pagos.js',
   '/js/perfil.js',
+  '/js/pwa.js',
   '/js/navigation.js',
+  '/js/config.js',
+  '/js/supabase-client.js',
   '/manifest.json',
   '/icons/icon-192.png',
   '/icons/icon-512.png'
@@ -33,11 +40,20 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  // NUNCA cachear otros orígenes (Supabase API/Auth, CDN): contienen sesiones y datos privados.
+  if (url.origin !== self.location.origin) return;
+  // Paneles admin/promotor: sin caché offline.
+  if (url.pathname.startsWith('/admin/') || url.pathname.startsWith('/promotor/')) return;
+
   e.respondWith(
     fetch(req)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+        }
         return res;
       })
       .catch(() => caches.match(req).then((r) => r || caches.match('/index.html')))

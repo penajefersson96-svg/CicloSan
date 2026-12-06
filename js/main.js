@@ -120,6 +120,26 @@ document.getElementById('btn-login')?.addEventListener('click', () => showModal(
 document.getElementById('btn-register')?.addEventListener('click', () => showModal('register'));
 document.getElementById('hero-login')?.addEventListener('click', () => showModal('login'));
 document.getElementById('hero-register')?.addEventListener('click', () => showModal('register'));
+// Ejemplo interactivo (5 o 10 personas)
+(function ejemploSan() {
+  const seg = document.getElementById('ex-seg');
+  if (!seg) return;
+  const MONTO = 100000;
+  const fmt = (n) => 'Bs ' + Math.round(n).toLocaleString('es-VE');
+  function pintar(n) {
+    document.getElementById('ex-cuota').textContent = fmt(MONTO / n);
+    document.getElementById('ex-semanas').textContent = n + ' semanas';
+    document.getElementById('ex-frac').textContent = 'En el ejemplo: ' + fmt(MONTO * 0.15 / n) + ' por cuota';
+    document.getElementById('ex-unica').textContent = 'En el ejemplo: ' + fmt(MONTO * 0.13) + ' en la 1ª cuota';
+    seg.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.n) === n));
+  }
+  seg.addEventListener('click', (e) => {
+    const b = e.target.closest('.seg-btn');
+    if (b) pintar(Number(b.dataset.n));
+  });
+  pintar(5);
+})();
+document.getElementById('cta-register')?.addEventListener('click', () => showModal('register'));
 backdrop?.addEventListener('click', hideModal);
 modalClose?.addEventListener('click', hideModal);
 tabLogin?.addEventListener('click', () => showModal('login'));
@@ -145,6 +165,16 @@ formRegister?.addEventListener('submit', async (e) => {
 
   let cedula = document.getElementById('reg-cedula').value.trim().toUpperCase();
   if (/^\d+$/.test(cedula)) cedula = 'V' + cedula;
+
+  const emailReg = document.getElementById('reg-email').value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailReg)) {
+    showToast('Escribe un correo válido. Es obligatorio', true);
+    return;
+  }
+  if (!document.getElementById('reg-terminos')?.checked) {
+    showToast('Debes aceptar los Términos y la Política de Privacidad', true);
+    return;
+  }
 
   const prefijo = document.getElementById('reg-prefijo').value;
   const telefonoNum = document.getElementById('reg-telefono').value.trim();
@@ -173,8 +203,9 @@ formRegister?.addEventListener('submit', async (e) => {
     cedula,
     telefono,
     password,
-    email: document.getElementById('reg-email').value.trim() || null,
+    email: emailReg.toLowerCase(),
     pais: document.getElementById('reg-pais')?.value || 'Venezuela',
+    aceptoTerminos: true,
     referredBy: (
       (document.getElementById('reg-codigo-promo')?.value || '').trim().toUpperCase()
       || (sessionStorage.getItem('ciclosan_ref') || '').trim().toUpperCase()

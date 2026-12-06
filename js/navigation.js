@@ -4,6 +4,12 @@
  * - En páginas de la app (Inicio / Pagos / Perfil) → vuelve a Inicio
  * - Evita salir del preview / de la PWA de golpe
  */
+// ID único (UUID si hay contexto seguro, con respaldo para http local)
+window.csUid = function () {
+  try { if (crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+  return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+};
+
 (function () {
   const isAppShell = /\/(app|pagos|perfil)\.html/i.test(location.pathname) ||
     /\/(app|pagos|perfil)\.html/i.test(location.href);

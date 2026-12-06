@@ -557,7 +557,7 @@ window.confirmarRetiro = function(monto) {
 
   const retiros = getRetiros();
   retiros.push({
-    id: 'ret-' + Date.now(),
+    id: 'ret-' + csUid(),
     promotorId: current.id,
     monto,
     estado: 'pendiente',

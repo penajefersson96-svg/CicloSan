@@ -61,8 +61,8 @@ form?.addEventListener('submit', (e) => {
   const password = document.getElementById('admin-password').value;
   const cfg = getAdminConfig();
 
-  const okUser = user === cfg.usuario || user === ADMIN_USER;
-  const okPass = password === cfg.password || password === ADMIN_PASSWORD;
+  const okUser = user === cfg.usuario;
+  const okPass = password === cfg.password;
 
   if (okUser && okPass) {
     sessionStorage.setItem('ciclosan_admin', 'true');

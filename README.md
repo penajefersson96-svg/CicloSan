@@ -1,4 +1,4 @@
-# CicloSan — Documentación del proyecto (v0.1.0)
+# CicloSan — Documentación del proyecto (v0.2.2)
 
 **App de ahorro colaborativo (San / tanda / cadena de turnos) orientada a Venezuela.**  
 Stack actual: **HTML / CSS / JS vanilla + localStorage**, preparada para migrar a **Supabase** y desplegarse como **PWA** (y más adelante Play Store).
@@ -41,6 +41,9 @@ Stack actual: **HTML / CSS / JS vanilla + localStorage**, preparada para migrar 
 │   ├── pagos.js            # Módulo pagos + calendario + mora
 │   ├── perfil.js           # Perfil completo
 │   └── pwa.js              # Banner instalar app + updates
+├── terminos.html           # Términos y Condiciones (comisiones y mora)
+├── privacidad.html         # Política de Privacidad
+├── css/legal.css
 ├── icons/icon-192.png, icon-512.png
 ├── admin/
 │   ├── index.html          # Login admin
@@ -67,7 +70,7 @@ Stack actual: **HTML / CSS / JS vanilla + localStorage**, preparada para migrar 
 | `ciclosan_current_user` | Sesión participante |
 | `ciclosan_sanes` | Sanes |
 | `ciclosan_memberships` | Unión usuario↔san (turno, comisión, cuotas, cobro) |
-| `ciclosan_payments` / reportes | Reportes de pago de cuotas |
+| `ciclosan_pagos` | Reportes de pago de cuotas |
 | `ciclosan_promotores` | Promotores + referidos + saldo |
 | `ciclosan_promotor_session` | Sesión promotor |
 | `ciclosan_retiros` | Solicitudes de retiro de promotores |
@@ -93,7 +96,7 @@ Stack actual: **HTML / CSS / JS vanilla + localStorage**, preparada para migrar 
 
 ### Pagos de cuota
 - Ventana de pago: se revelan datos de pago del admin **3 días antes** de la fecha de cuota.
-- Puede pagar desde ~2–3 días antes; mora según reglas (1er día sin cargo al inicio; escalado después).
+- Puede pagar desde ~2–3 días antes; mora: 1er día sin cargo; desde el 2º día 5% de la cuota por cada día hasta que reporte el pago (`MORA_PCT_DIA` en `js/pagos.js`).
 - Reportar pago: banco (lista VE), prefijo+teléfono, cédula, referencia, monto.
 - Tras reportar: estado en revisión; admin aprueba → pagada.
 - Botón reportar bloqueado fuera de ventana / si ya hay reporte de esa cuota.
@@ -214,7 +217,7 @@ Empaquetar la misma web como TWA (Trusted Web Activity) o Capacitor. El README y
 - [ ] Conectar **Supabase** (auth + tablas + RLS)
 - [ ] Recovery de clave real por email (participante, promotor, admin)
 - [ ] Notificaciones push (opcional, después de Supabase)
-- [ ] Términos y condiciones / privacidad
+- [x] Términos y condiciones / privacidad (borrador: completar campos `[...]` y revisión legal)
 - [ ] Pruebas end-to-end del flujo promotor en dominio real
 - [ ] Hardening seguridad (hoy todo el “secreto” está en el cliente)
 
@@ -257,3 +260,17 @@ Empaquetar la misma web como TWA (Trusted Web Activity) o Capacitor. El README y
 ---
 
 *Última actualización de este documento: v0.1.0 — fase pre-Supabase, PWA activa.*
+
+## 13. Cambios v0.2.0
+- Datos de Pago Móvil del admin ya no están en el código (se configuran en Ajustes; luego tabla `admin_settings`).
+- Clave admin unificada; el login ya no acepta la clave por defecto después de cambiarla.
+- IDs únicos (`csUid()`), login por cédula distingue V/E/P/J/G.
+- `sw.js`: no cachea otros orígenes (Supabase) ni `/admin/` `/promotor/`.
+- Términos, Privacidad y casilla de aceptación en el registro (se guarda versión y fecha).
+- Ver `SECURITY.md` (lista de control para Supabase).
+
+## 14. Cambios v0.2.2
+- Corregido scroll bloqueado en la landing (el layout fijo ahora aplica solo a `body.app-shell`).
+- Landing rediseñada (pasos, ejemplo, comisión, reglas, CTA, footer).
+- Correo obligatorio y único en el registro.
+- Mora diaria; el botón de reportar pago ya no se bloquea tras 2 días de atraso.
