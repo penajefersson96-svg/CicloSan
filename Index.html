@@ -4,27 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>CicloSan – Ahorro Colaborativo Seguro</title>
-
   <meta property="og:title" content="CicloSan – Ahorro en Rondas" />
   <meta property="og:description" content="Únete a ciclos de ahorro colaborativo seguros, transparentes y con turnos aleatorios verificables." />
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#0f172a" />
-
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
-
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/styles.css" />
 </head>
 <body>
 
-  <!-- NAVBAR -->
-  <nav class="navbar glass">
+  <nav class="navbar">
     <div class="navbar-inner">
       <div class="logo">
-  <img src="/icons/icon-192.png" alt="CicloSan" class="logo-icon-img" />
-  <span class="logo-text">CicloSan</span>
-</div>
+        <img src="/icons/icon-192.png" alt="CicloSan" class="logo-icon-img" />
+        <span class="logo-text">CicloSan</span>
+      </div>
       <div class="nav-actions">
         <button id="btn-login" class="btn btn-ghost">Iniciar sesión</button>
         <button id="btn-register" class="btn btn-primary">Crear cuenta</button>
@@ -32,93 +28,83 @@
     </div>
   </nav>
 
-  <!-- HERO -->
   <section class="hero">
     <div class="container">
       <h1>
         Ahorra en grupo.<br>
         <span class="gradient-text">Recibe en tu turno.</span>
       </h1>
-
       <p class="hero-subtitle">
-        Ciclos de ahorro colaborativo con turnos aleatorios verificables, reglas claras y total transparencia. Tú decides si pagas la comisión de una vez o fraccionada.
+        Ciclos de ahorro colaborativo con turnos aleatorios verificables, reglas claras y total transparencia.
+        Tú decides si pagas la comisión de una vez o fraccionada.
       </p>
-
       <div class="hero-buttons">
-        <button id="hero-register" class="btn btn-primary-lg">Empezar ahora</button>
-        <button id="hero-login" class="btn btn-secondary-lg">Ya tengo cuenta</button>
+        <button id="hero-register" class="btn-primary-lg">Empezar ahora</button>
+        <button id="hero-login" class="btn-secondary-lg">Ya tengo cuenta</button>
       </div>
     </div>
   </section>
 
-  <!-- CÓMO FUNCIONA -->
   <section class="how-it-works">
     <div class="container">
       <h2>Cómo funciona</h2>
-
       <div class="cards-grid">
         <div class="card">
           <div class="card-number">1</div>
           <h3>Únete a un Ciclo</h3>
           <p>Elige Rápido (5 personas) o Lento (10 personas). Ambos son semanales.</p>
         </div>
-
         <div class="card">
           <div class="card-number">2</div>
           <h3>Turnos aleatorios</h3>
           <p>Cuando se llena el ciclo se asignan los turnos de forma aleatoria y verificable.</p>
         </div>
-
         <div class="card">
           <div class="card-number">3</div>
-          <h3>Pagas y cobras</h3>
-          <p>Pagas tu cuota semanal. Cuando llega tu turno recibes el pozo completo.</p>
+          <h3>Paga y recibe</h3>
+          <p>Cumples tus cuotas y cuando te toque el turno recibes el monto completo del ciclo.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- MODAL DE AUTENTICACIÓN -->
+  <!-- MODAL AUTH -->
   <div id="auth-modal" class="modal-overlay">
     <div class="modal-backdrop" id="auth-backdrop"></div>
-
     <div class="modal-container">
       <div class="modal-content">
         <button id="modal-close" class="modal-close" aria-label="Cerrar">×</button>
 
         <div class="modal-tabs">
-          <button id="tab-login" class="tab-btn active">Iniciar sesión</button>
-          <button id="tab-register" class="tab-btn">Crear cuenta</button>
+          <button type="button" id="tab-login" class="tab-btn active">Iniciar sesión</button>
+          <button type="button" id="tab-register" class="tab-btn">Crear cuenta</button>
         </div>
 
         <!-- LOGIN -->
         <form id="form-login" class="auth-form active">
           <div class="form-group">
             <label for="login-identifier">Cédula o Teléfono</label>
-            <input type="text" id="login-identifier" required placeholder="" />
+            <input type="text" id="login-identifier" required placeholder="V12345678 o 04241234567" />
           </div>
 
           <div class="form-group">
             <label for="login-password">Contraseña</label>
             <div class="password-wrapper">
-              <input type="password" id="login-password" required placeholder="••••••••" />
-              <button type="button" class="toggle-password" data-target="login-password">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                </svg>
-              </button>
+              <input type="password" id="login-password" required placeholder="Tu contraseña" />
+              <button type="button" class="toggle-password" data-target="login-password"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
             </div>
           </div>
 
-          <button type="submit" class="btn btn-primary" style="width:100%; padding:0.875rem;">Entrar</button>
+          <button type="submit" class="btn-accent">Entrar</button>
 
-          <p class="form-footer">
-            ¿Olvidaste tu clave? Contacta al administrador.
-          </p>
+          <div style="text-align:center; margin-top:1rem;">
+            <button type="button" id="btn-forgot" style="background:none;border:none;color:#38bdf8;font-size:0.85rem;cursor:pointer;">
+              ¿Olvidaste tu clave?
+            </button>
+          </div>
         </form>
 
-                <!-- REGISTRO -->
+        <!-- REGISTER -->
         <form id="form-register" class="auth-form">
           <div class="form-row">
             <div class="form-group">
@@ -130,55 +116,102 @@
               <input type="text" id="reg-apellido" required />
             </div>
           </div>
-          
+
+          <div class="form-group">
+            <label>País de residencia</label>
+            <div class="custom-select">
+              <div class="custom-select-trigger" onclick="togglePaisReg()">
+                <span id="pais-reg-text" style="color:#f1f5f9;">Venezuela</span>
+                <span>▾</span>
+              </div>
+              <div class="custom-select-options" id="pais-reg-options">
+                <div class="custom-select-option" onclick="seleccionarPaisReg('Venezuela')">Venezuela</div>
+              </div>
+            </div>
+            <input type="hidden" id="reg-pais" value="Venezuela" />
+          </div>
+
           <div class="form-group">
             <label for="reg-cedula">Cédula</label>
-            <input type="text" id="reg-cedula" required placeholder="" />
+            <input type="text" id="reg-cedula" required placeholder="V12345678" />
           </div>
-          
+
           <div class="form-group">
-            <label for="reg-telefono">Teléfono</label>
-            <input type="tel" id="reg-telefono" required placeholder="" />
+            <label>Teléfono</label>
+            <div class="telefono-row">
+              <div class="custom-select prefijo-select">
+                <div class="custom-select-trigger" onclick="togglePrefijoReg()">
+                  <span id="prefijo-reg-text" style="color:#f1f5f9;">0424</span>
+                  <span>▾</span>
+                </div>
+                <div class="custom-select-options" id="prefijo-reg-options">
+                  <div class="custom-select-option" onclick="seleccionarPrefijoReg('0412')">0412</div>
+                  <div class="custom-select-option" onclick="seleccionarPrefijoReg('0422')">0422</div>
+                  <div class="custom-select-option" onclick="seleccionarPrefijoReg('0414')">0414</div>
+                  <div class="custom-select-option" onclick="seleccionarPrefijoReg('0424')">0424</div>
+                  <div class="custom-select-option" onclick="seleccionarPrefijoReg('0416')">0416</div>
+                  <div class="custom-select-option" onclick="seleccionarPrefijoReg('0426')">0426</div>
+                </div>
+              </div>
+              <input type="hidden" id="reg-prefijo" value="0424" />
+              <input type="tel" id="reg-telefono" required placeholder="1234567" maxlength="7" inputmode="numeric" class="telefono-num" />
+            </div>
+            <div style="font-size:0.75rem; color:#64748b; margin-top:0.35rem;">
+              Exactamente 7 dígitos (total 11 con el prefijo)
+            </div>
           </div>
-          
+
           <div class="form-group">
             <label for="reg-password">Contraseña</label>
             <div class="password-wrapper">
-              <input type="password" id="reg-password" required minlength="6" placeholder="Mínimo 6 caracteres" />
-              <button type="button" class="toggle-password" data-target="reg-password">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                </svg>
-              </button>
+              <input type="password" id="reg-password" required placeholder="Mínimo 8 caracteres" />
+              <button type="button" class="toggle-password" data-target="reg-password"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+            </div>
+            <div id="password-hint" style="font-size:0.75rem; color:#64748b; margin-top:0.35rem;">
+              Debe tener mayúscula, minúscula, número y mínimo 8 caracteres
             </div>
           </div>
-          
-          <div class="form-group">
-            <label for="reg-email">Correo</label>
-            <input type="email" id="reg-email" placeholder="Opcional" />
-          </div>
-          
-          <button type="submit" class="btn btn-accent">Crear cuenta</button>
-        </form>
 
-  <!-- TOAST -->
-  <div id="toast" class="toast">
-    <div class="toast-content">
-      <span id="toast-msg"></span>
+          <div class="form-group">
+            <label for="reg-password2">Repetir contraseña</label>
+            <div class="password-wrapper">
+              <input type="password" id="reg-password2" required placeholder="Repite la contraseña" />
+              <button type="button" class="toggle-password" data-target="reg-password2"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="reg-email">Correo (opcional)</label>
+            <input type="email" id="reg-email" placeholder="ejemplo@gmail.com" />
+          </div>
+
+          <div class="form-group">
+            <label for="reg-codigo-promo">Código de promotor <span style="color:#64748b;font-weight:400;">(opcional)</span></label>
+            <input type="text" id="reg-codigo-promo" placeholder="Ej: CSAB12CD" autocomplete="off" style="text-transform:uppercase;" />
+            <div style="font-size:0.75rem;color:#64748b;margin-top:0.35rem;">
+              Si alguien te invitó, escribe aquí su código
+            </div>
+          </div>
+
+          <button type="submit" class="btn-accent">Crear cuenta</button>
+        </form>
+      </div>
     </div>
   </div>
 
-  <script type="module" src="/js/main.js"></script>
+  <div id="toast" class="toast" style="display:none; position:fixed; bottom:5rem; left:50%; transform:translateX(-50%); background:#0f172a; border:1px solid #334155; padding:0.85rem 1.25rem; border-radius:0.75rem; z-index:200; max-width:90%;">
+    <span id="toast-msg"></span>
+  </div>
 
+  <script type="module" src="/js/main.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js')
-          .then(reg => console.log('SW registrado'))
-          .catch(err => console.log('Error SW:', err));
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
       });
     }
   </script>
+  <script src="/js/pwa.js"></script>
+  <script src="js/navigation.js"></script>
 </body>
 </html>
