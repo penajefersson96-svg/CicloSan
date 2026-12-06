@@ -1,3 +1,52 @@
+
+function diasHastaFecha(fechaStr) {
+  if (!fechaStr) return null;
+  const hoy = new Date();
+  hoy.setHours(0,0,0,0);
+  const f = new Date(fechaStr + (String(fechaStr).includes('T') ? '' : 'T12:00:00'));
+  f.setHours(0,0,0,0);
+  return Math.round((f - hoy) / 86400000);
+}
+
+function ventanaPagoAbierta(san, cuotaNumero) {
+  if (!san || san.estado !== 'activo' || !san.fechaInicio) return false;
+  const n = cuotaNumero || 1;
+  const base = parseFechaVE(san.fechaInicio);
+  if (!base) return false;
+  const fechaCuota = new Date(base);
+  fechaCuota.setDate(base.getDate() + (n - 1) * 7);
+  const hoy = hoyVE();
+  const dias = Math.round((fechaCuota - hoy) / 86400000);
+  // 3 días antes hasta 2 días después (mora)
+  return dias <= 3 && dias >= -2;
+}
+
+function getAdminPagoData() {
+  try {
+    const cfg = JSON.parse(localStorage.getItem('ciclosan_admin_config') || '{}');
+    return {
+      banco: cfg.pagoBanco || '0105 - Banco Mercantil',
+      cedula: cfg.pagoCedula || 'V29951589',
+      telefono: cfg.pagoTelefono || '0424-2300131'
+    };
+  } catch (e) {
+    return { banco: '0105 - Banco Mercantil', cedula: 'V29951589', telefono: '0424-2300131' };
+  }
+}
+
+
+function formatBolivaresInput(value) {
+  let numbers = String(value).replace(/\D/g, '');
+  if (numbers === '') return '';
+  let amount = parseInt(numbers, 10) / 100;
+  return amount.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function parseBolivaresInput(formatted) {
+  if (!formatted) return 0;
+  const cleaned = String(formatted).replace(/\./g, '').replace(',', '.');
+  return parseFloat(cleaned) || 0;
+}
+
 // ========================================
 // CicloSan - Página de Pagos
 // ========================================
@@ -47,23 +96,62 @@ btnLogout?.addEventListener('click', () => {
   window.location.href = '/index.html';
 });
 
-function generarCalendario(san, mem, cuotasPagadas) {
-  const hoy = new Date();
-  const fechas = [];
-  
-  // Generamos fechas semanales a partir de hoy (temporal hasta que el Admin defina las fechas reales)
-  for (let i = 0; i < san.maxMiembros; i++) {
-    const fecha = new Date(hoy);
-    fecha.setDate(hoy.getDate() + (i * 7));
-    fechas.push(fecha);
-  }
-  
-  const fechaCobro = fechas[mem.turno - 1];
-  const fechaCobroStr = fechaCobro.toLocaleDateString('es-VE', {
+function fechaEnVE(date) {
+  // Formatea en zona Venezuela
+  return date.toLocaleDateString('es-VE', {
+    timeZone: 'America/Caracas',
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short'
+  });
+}
+
+function fechaLargaVE(date) {
+  return date.toLocaleDateString('es-VE', {
+    timeZone: 'America/Caracas',
     weekday: 'long',
     day: '2-digit',
     month: 'long'
   });
+}
+
+function parseFechaVE(fechaStr) {
+  // fechaStr YYYY-MM-DD interpretada como mediodía Caracas
+  if (!fechaStr) return null;
+  const [y, m, d] = String(fechaStr).split('-').map(Number);
+  // Caracas UTC-4: usamos Date.UTC noon + 4h offset approx via fixed local construction
+  return new Date(y, m - 1, d, 12, 0, 0);
+}
+
+function hoyVE() {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Caracas',
+    year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(now);
+  const get = (t) => parts.find(p => p.type === t).value;
+  return new Date(Number(get('year')), Number(get('month')) - 1, Number(get('day')), 12, 0, 0);
+}
+
+function generarCalendario(san, mem, cuotasPagadas) {
+  const fechas = [];
+  const inicio = san.fechaInicio ? parseFechaVE(san.fechaInicio) : null;
+
+  for (let i = 0; i < san.maxMiembros; i++) {
+    if (inicio) {
+      const fecha = new Date(inicio);
+      fecha.setDate(inicio.getDate() + (i * 7));
+      fechas.push(fecha);
+    } else {
+      // Sin fecha de inicio aún: no inventar desde hoy
+      fechas.push(null);
+    }
+  }
+  
+  const fechaCobro = fechas[mem.turno - 1];
+  const fechaCobroStr = fechaCobro
+    ? fechaLargaVE(fechaCobro)
+    : 'Pendiente de activación del San';
   
   let html = `
     <div style="margin-top:1.75rem;">
@@ -94,11 +182,7 @@ function generarCalendario(san, mem, cuotasPagadas) {
       clase = 'mi-turno';
     }
     
-    const fechaStr = fecha.toLocaleDateString('es-VE', {
-      weekday: 'short',
-      day: '2-digit',
-      month: 'short'
-    });
+    const fechaStr = fecha ? fechaEnVE(fecha) : 'Por definir';
     
     html += `
       <div class="calendario-item ${clase}">
@@ -165,26 +249,61 @@ function renderPagos(userId) {
   const misReportes = reportes.filter(r => r.membershipId === mem.id);
   const cuotasPagadas = mem.cuotasPagadas || 0;
   const cuotaActual = cuotasPagadas + 1;
-  
-  // ¿Ya tiene un reporte pendiente o verificado?
-  const yaReportoEstaCuota = misReportes.some(r =>
-    r.estado === 'pendiente' || r.estado === 'verificado'
+
+  // Solo reportes de la cuota actual (pendientes)
+  const reportePendienteActual = misReportes.find(r =>
+    r.estado === 'pendiente' && (r.cuotaNumero == null || r.cuotaNumero === cuotaActual)
   );
-  
+
+  // Mora automática
+  let moraMonto = 0;
+  let moraDetalle = '';
+  if (san.estado === 'activo' && san.fechaInicio && cuotaActual <= san.maxMiembros) {
+    const base = parseFechaVE(san.fechaInicio);
+    const fechaCuota = new Date(base);
+    fechaCuota.setDate(base.getDate() + (cuotaActual - 1) * 7);
+    const hoy = hoyVE();
+    const diasAtraso = Math.floor((hoy - fechaCuota) / 86400000);
+    // Ventana: pagar desde 3 días antes. Mora desde día +1 después de fecha de pago.
+    // Reglas: 1er día mora gratis (primera vez conceptual), 2do día 5%, repeticiones más adelante.
+    // Implementación v1 simple:
+    // día 1 de atraso: 0%
+    // día 2+: 5% de la cuota
+    if (diasAtraso >= 2) {
+      moraMonto = cuotaSemanal * 0.05;
+      moraDetalle = ` + Mora (5%): ${formatMoney(moraMonto)}`;
+      montoEstaSemana += moraMonto;
+    } else if (diasAtraso === 1) {
+      moraDetalle = ' · 1 día de atraso (sin mora aún)';
+    }
+  }
+
   // Generar lista de cuotas
   let cuotasHtml = '';
   for (let i = 1; i <= san.maxMiembros; i++) {
     let estado = 'pendiente';
     let texto = 'Pendiente';
-    
+
+    const reporteDeEsta = misReportes.find(r => r.cuotaNumero === i);
+
     if (i <= cuotasPagadas) {
       estado = 'pagada';
       texto = 'Pagada';
-    } else if (i === cuotaActual && yaReportoEstaCuota) {
+    } else if (reporteDeEsta && reporteDeEsta.estado === 'pendiente') {
       estado = 'revision';
       texto = 'En revisión';
+    } else if (i === cuotaActual && reportePendienteActual && !reporteDeEsta) {
+      // reportes viejos sin cuotaNumero: solo aplicar a la cuota actual
+      estado = 'revision';
+      texto = 'En revisión';
+    } else if (mem.turno === i && (mem.cobroRecibido || false)) {
+      estado = 'cobrado';
+      texto = 'Ya cobraste';
+    } else if (mem.turno === i) {
+      estado = 'mi-turno';
+      texto = 'Tu cobro';
     }
-    
+
     cuotasHtml += `
       <div class="cuota-item ${estado}">
         <div class="cuota-numero">Cuota ${i}</div>
@@ -192,22 +311,54 @@ function renderPagos(userId) {
       </div>
     `;
   }
-  
-  // Botón de reportar
+
+  // Botón de reportar — solo si el San está ACTIVO y dentro de ventana
   let botonReportar = '';
-  if (yaReportoEstaCuota) {
+  const sanActivo = san.estado === 'activo' && !!san.fechaInicio;
+  const dentroDeVentana = sanActivo && ventanaPagoAbierta(san, cuotaActual);
+  const puedeReportar = sanActivo && dentroDeVentana && !reportePendienteActual && cuotasPagadas < san.maxMiembros;
+
+  if (reportePendienteActual) {
     botonReportar = `
       <button class="btn-join" disabled style="width:100%; margin-top:1.25rem;">
         Pago en revisión
       </button>
     `;
-  } else {
+  } else if (cuotasPagadas >= san.maxMiembros) {
+    botonReportar = `
+      <button class="btn-join" disabled style="width:100%; margin-top:1.25rem;">
+        Ciclo completado
+      </button>
+    `;
+  } else if (!sanActivo) {
+    botonReportar = `
+      <button class="btn-join" disabled style="width:100%; margin-top:1.25rem;">
+        El San aún no ha comenzado
+      </button>
+    `;
+  } else if (!dentroDeVentana) {
+    botonReportar = `
+      <button class="btn-join" disabled style="width:100%; margin-top:1.25rem;">
+        Disponible 3 días antes del pago
+      </button>
+    `;
+  } else if (puedeReportar) {
     botonReportar = `
       <button class="btn-accent" style="width:100%; margin-top:1.25rem;"
-              onclick="abrirModalReportarPago('${mem.id}', ${montoEstaSemana})">
+              onclick="abrirModalReportarPago('${mem.id}', ${montoEstaSemana}, ${cuotaActual})">
         Reportar pago
       </button>
     `;
+  } else {
+    botonReportar = `
+      <button class="btn-join" disabled style="width:100%; margin-top:1.25rem;">
+        Esperando próxima cuota
+      </button>
+    `;
+  }
+
+  if (moraDetalle) {
+    detalleComision += moraDetalle;
   }
   
   pagoActualContainer.innerHTML = `
@@ -265,7 +416,7 @@ function renderPagos(userId) {
 }
 
 // ========== Modal Reportar Pago ==========
-window.abrirModalReportarPago = function(membershipId, monto) {
+window.abrirModalReportarPago = function(membershipId, monto, cuotaNumero) {
   const existente = document.getElementById('modal-reportar');
   if (existente) existente.remove();
   
@@ -305,6 +456,10 @@ window.abrirModalReportarPago = function(membershipId, monto) {
 
             <!-- Formulario -->
             <div class="form-group">
+              <div id="datos-pago-admin" style="background:rgba(14,165,233,0.08);border:1px solid rgba(14,165,233,0.2);border-radius:0.85rem;padding:1rem;margin-bottom:1rem;">
+                <div style="font-size:0.8rem;color:#94a3b8;margin-bottom:0.5rem;">Paga a (Pago Móvil)</div>
+                <div id="datos-pago-contenido" style="font-size:0.9rem;line-height:1.5;"></div>
+              </div>
               <label>Número de referencia</label>
               <input type="text" id="pago-referencia" placeholder="Ej: 123456789" />
             </div>
@@ -336,6 +491,7 @@ window.abrirModalReportarPago = function(membershipId, monto) {
       </div>
       <div class="custom-select-options" id="prefijo-options">
         <div class="custom-select-option" onclick="seleccionarPrefijo('0412')">0412</div>
+        <div class="custom-select-option" onclick="seleccionarPrefijo('0422')">0422</div>
         <div class="custom-select-option" onclick="seleccionarPrefijo('0414')">0414</div>
         <div class="custom-select-option" onclick="seleccionarPrefijo('0424')">0424</div>
         <div class="custom-select-option" onclick="seleccionarPrefijo('0416')">0416</div>
@@ -370,7 +526,7 @@ window.abrirModalReportarPago = function(membershipId, monto) {
 
             <div class="form-group">
               <label>Monto pagado</label>
-              <input type="text" id="pago-monto" value="${formatMoney(monto).replace('Bs ', '')}" />
+              <input type="text" id="pago-monto" inputmode="decimal" value="${formatBolivaresInput(String(Math.round(Number(monto)*100)))}" />
             </div>
 
             <div class="form-group">
@@ -388,6 +544,31 @@ window.abrirModalReportarPago = function(membershipId, monto) {
   `;
   
   document.body.insertAdjacentHTML('beforeend', html);
+
+  const montoInput = document.getElementById('pago-monto');
+  if (montoInput) {
+    montoInput.addEventListener('input', function(e) {
+      e.target.value = formatBolivaresInput(e.target.value);
+    });
+  }
+
+  try {
+    const mems = JSON.parse(localStorage.getItem('ciclosan_memberships') || '[]');
+    const mem = mems.find(m => m.id === membershipId);
+    const sanes = JSON.parse(localStorage.getItem('ciclosan_sanes') || '[]');
+    const san = mem ? sanes.find(s => s.id === mem.sanId) : null;
+    const box = document.getElementById('datos-pago-contenido');
+    if (box) {
+      if (ventanaPagoAbierta(san, cuotaNumero || 1)) {
+        const d = getAdminPagoData();
+        box.innerHTML = '<strong>' + d.banco + '</strong><br>Cédula: ' + d.cedula + '<br>Teléfono: ' + d.telefono;
+      } else {
+        const dias = diasHastaFecha(san && san.fechaInicio);
+        box.innerHTML = '<span style="color:#94a3b8;">Los datos de pago se revelan 3 días antes de la fecha de pago.' + (dias !== null ? ' (Faltan ' + dias + ' días)' : '') + '</span>';
+      }
+    }
+  } catch (e) {}
+
   
   // Fecha de hoy por defecto
   const hoy = new Date().toISOString().split('T')[0];
@@ -423,6 +604,13 @@ window.enviarReportePago = function(membershipId) {
   // ========== Guardar el reporte ==========
   const reportes = JSON.parse(localStorage.getItem('ciclosan_pagos') || '[]');
   
+  // Convertir monto formateado (100.000,00) a número
+  const montoNumero = (typeof parseBolivaresInput === 'function' ? parseBolivaresInput(monto) : parseFloat(String(monto).replace(/\./g, '').replace(',', '.'))) || 0;
+
+  const mems = JSON.parse(localStorage.getItem('ciclosan_memberships') || '[]');
+  const memActual = mems.find(m => m.id === membershipId);
+  const cuotaNum = (memActual ? (memActual.cuotasPagadas || 0) : 0) + 1;
+
   const nuevoReporte = {
     id: Date.now().toString(),
     membershipId: membershipId,
@@ -431,9 +619,10 @@ window.enviarReportePago = function(membershipId) {
     banco: banco,
     telefono: prefijo + telefono,
     cedula: tipoDoc + cedula,
-    monto: monto,
+    monto: montoNumero,
     fecha: fecha,
-    estado: 'pendiente', // pendiente | verificado | rechazado
+    cuotaNumero: cuotaNum,
+    estado: 'pendiente',
     createdAt: new Date().toISOString()
   };
   
@@ -442,6 +631,12 @@ window.enviarReportePago = function(membershipId) {
   
   // Cerrar modal de reporte
   document.getElementById('modal-reportar')?.remove();
+
+  // Actualizar UI al instante
+  try {
+    const cur = JSON.parse(localStorage.getItem('ciclosan_current_user') || 'null');
+    if (cur) renderPagos(cur.id);
+  } catch (e) {}
   
   // Mostrar confirmación
   const confirmacion = `

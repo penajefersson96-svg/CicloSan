@@ -967,8 +967,8 @@ body {
 /* Perfil */
 .perfil-menu {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.75rem;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
   margin-bottom: 1.5rem;
 }
 
@@ -1046,4 +1046,77 @@ body {
 @keyframes contentFadeIn {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+
+/* Layout fijo reforzado */
+html, body { height: 100%; overflow: hidden; }
+body { display: flex; flex-direction: column; }
+.app-header { position: fixed !important; top: 0; left: 0; right: 0; height: 60px; z-index: 100; }
+.bottom-nav { position: fixed !important; bottom: 0; left: 0; right: 0; height: 64px; z-index: 100; }
+.app-main {
+  position: fixed;
+  top: 60px;
+  bottom: 64px;
+  left: 0;
+  right: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 0 auto;
+  padding: 1.25rem 1rem;
+  max-width: 72rem;
+  width: 100%;
+}
+
+/* Evitar selección/copia accidental de texto */
+body, .app-main, .promo-main, .admin-main, .modal-content {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input, textarea, select, [contenteditable="true"], .allow-select, #promo-link, code {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Prefijo registro: lista legible y sobre el formulario */
+#prefijo-reg-options {
+  z-index: 80;
+  max-height: 220px;
+  overflow-y: auto;
+  min-width: 160px;
+}
+#prefijo-reg-options .custom-select-option {
+  white-space: nowrap;
+  padding: 0.7rem 0.9rem;
+}
+.auth-form .custom-select { position: relative; z-index: 5; }
+.auth-form .custom-select-options.open { z-index: 90; }
+
+/* Teléfono: prefijo + número en la misma fila */
+.telefono-row {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0.5rem;
+  width: 100%;
+}
+.telefono-row .prefijo-select {
+  width: 6.5rem;
+  flex-shrink: 0;
+}
+.telefono-row .custom-select-trigger {
+  min-height: 2.85rem;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.65rem 0.7rem;
+}
+.telefono-row .telefono-num {
+  flex: 1;
+  min-width: 0;
+}
+#prefijo-reg-options {
+  z-index: 100;
+  min-width: 6.5rem;
 }

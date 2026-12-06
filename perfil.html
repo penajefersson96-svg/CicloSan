@@ -12,7 +12,6 @@
 </head>
 <body>
 
-  <!-- Header -->
   <header class="app-header">
     <div class="header-left">
       <img src="/icons/icon-192.png" alt="CicloSan" class="header-logo" />
@@ -20,24 +19,20 @@
         <span class="header-title">CicloSan</span>
       </div>
     </div>
-
     <div class="header-user">
-  <div class="user-avatar" id="user-avatar">P</div>
-  <div class="user-info">
-    <div class="user-name" id="user-name">Usuario</div>
-  </div>
-  <button id="btn-logout" class="btn-logout">Salir</button>
-</div>
+      <div class="user-avatar" id="user-avatar">P</div>
+      <div class="user-info">
+        <div class="user-name" id="user-name">Usuario</div>
+      </div>
+      <button id="btn-logout" class="btn-logout">Salir</button>
+    </div>
   </header>
 
-  <!-- Contenido -->
   <main class="app-main">
-
     <div class="section-header">
       <h2>Mi Perfil</h2>
     </div>
 
-    <!-- Menú de secciones -->
     <div class="perfil-menu">
       <button class="perfil-menu-item active" data-section="datos" onclick="mostrarSeccion('datos')">
         <div class="perfil-menu-icon">👤</div>
@@ -49,26 +44,20 @@
       </button>
       <button class="perfil-menu-item" data-section="bancarios" onclick="mostrarSeccion('bancarios')">
         <div class="perfil-menu-icon">🏦</div>
-        <div class="perfil-menu-text">Datos Bancarios</div>
+        <div class="perfil-menu-text">Bancarios</div>
+      </button>
+      <button class="perfil-menu-item" data-section="clave" onclick="mostrarSeccion('clave')">
+        <div class="perfil-menu-icon">🔒</div>
+        <div class="perfil-menu-text">Clave</div>
       </button>
     </div>
 
-    <!-- Secciones -->
-    <div id="seccion-datos" class="perfil-seccion active">
-      <!-- Se llena con JS -->
-    </div>
-
-    <div id="seccion-direccion" class="perfil-seccion">
-      <!-- Se llena con JS -->
-    </div>
-
-    <div id="seccion-bancarios" class="perfil-seccion">
-      <!-- Se llena con JS -->
-    </div>
-
+    <div id="seccion-datos" class="perfil-seccion active"></div>
+    <div id="seccion-direccion" class="perfil-seccion"></div>
+    <div id="seccion-bancarios" class="perfil-seccion"></div>
+    <div id="seccion-clave" class="perfil-seccion"></div>
   </main>
 
-  <!-- Bottom Navigation -->
   <nav class="bottom-nav">
     <a href="app.html" class="nav-item">
       <svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg>
@@ -85,5 +74,7 @@
   </nav>
 
   <script type="module" src="/js/perfil.js"></script>
+  <script src="/js/pwa.js"></script>
+  <script src="js/navigation.js"></script>
 </body>
 </html>

@@ -313,6 +313,33 @@ window.confirmarUnirse = function(sanId) {
 
   const currentUser = JSON.parse(localStorage.getItem('ciclosan_current_user'));
 
+  // Usuario eliminado / bloqueado
+  if (currentUser.bloqueado || currentUser.eliminado) {
+    mostrarAvisoApp('Tu cuenta no puede unirse a Sanes. Contacta soporte.');
+    return;
+  }
+
+  // Perfil incompleto: correo + dirección obligatorios
+  const dir = currentUser.direccion || {};
+  const perfilOk = !!(currentUser.email && dir.estado && dir.municipio);
+  if (!perfilOk) {
+    const html = `
+      <div id="modal-aviso" class="modal-overlay active">
+        <div class="modal-backdrop" onclick="document.getElementById('modal-aviso').remove()"></div>
+        <div class="modal-container">
+          <div class="modal-content" style="max-width:360px; text-align:center; padding:2rem 1.5rem;">
+            <h3 style="font-size:1.15rem; font-weight:700; margin-bottom:0.75rem;">Completa tu perfil</h3>
+            <p style="color:#94a3b8; font-size:0.95rem; margin-bottom:1.5rem;">
+              Antes de unirte a un San debes registrar tu <strong>correo</strong> y tu <strong>dirección</strong> en Perfil.
+            </p>
+            <button class="btn-accent" onclick="window.location.href='perfil.html'">Ir a Perfil</button>
+          </div>
+        </div>
+      </div>`;
+    document.body.insertAdjacentHTML('beforeend', html);
+    return;
+  }
+
   const yaEstaEnOtro = getMemberships().some(m => m.userId === currentUser.id);
   if (yaEstaEnOtro) {
     const html = `
@@ -374,9 +401,9 @@ window.confirmarUnirse = function(sanId) {
 
   san.miembros = (san.miembros || 0) + 1;
 
-  // Multiplicación automática
+  // Al llenarse: se clona, pero NO se activa solo (lo activa el Admin)
   if (san.miembros >= san.maxMiembros) {
-    san.estado = 'activo';
+    san.lleno = true;
 
     const nuevoSan = {
       id: Date.now().toString() + '-auto',
@@ -498,3 +525,16 @@ window.cerrarRuleta = function() {
 };
 
 init();
+function mostrarAvisoApp(msg) {
+  const html = `
+    <div id="modal-aviso" class="modal-overlay active">
+      <div class="modal-backdrop" onclick="document.getElementById('modal-aviso').remove()"></div>
+      <div class="modal-container">
+        <div class="modal-content" style="max-width:340px;text-align:center;padding:2rem 1.5rem;">
+          <p style="margin-bottom:1.25rem;">${msg}</p>
+          <button class="btn-accent" onclick="document.getElementById('modal-aviso').remove()">Entendido</button>
+        </div>
+      </div>
+    </div>`;
+  document.body.insertAdjacentHTML('beforeend', html);
+}

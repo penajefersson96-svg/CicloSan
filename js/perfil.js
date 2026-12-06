@@ -48,6 +48,7 @@ window.mostrarSeccion = function(seccion) {
   if (seccion === 'datos') renderDatos();
   if (seccion === 'direccion') renderDireccion();
   if (seccion === 'bancarios') renderBancarios();
+  if (seccion === 'clave') renderClave();
 };
 
 // ========== MIS DATOS ==========
@@ -55,7 +56,17 @@ function renderDatos() {
   const container = document.getElementById('seccion-datos');
   if (!container || !currentUser) return;
 
-  const inicial = currentUser.nombre.charAt(0).toUpperCase();
+  // Siempre refrescar permisos y datos desde storage (admin puede haber liberado campos)
+  try {
+    const users = getUsers();
+    const fresh = users.find(u => u.id === currentUser.id);
+    if (fresh) {
+      currentUser = fresh;
+      localStorage.setItem('ciclosan_current_user', JSON.stringify(currentUser));
+    }
+  } catch (e) {}
+
+  const inicial = (currentUser.nombre || 'U').charAt(0).toUpperCase();
 
   container.innerHTML = `
     <div class="perfil-card">
@@ -75,18 +86,195 @@ function renderDatos() {
         <div class="perfil-dato-label">Teléfono</div>
         <div class="perfil-dato-valor">${currentUser.telefono || '—'}</div>
       </div>
+      ${ (currentUser.permisosEdicion && currentUser.permisosEdicion.telefono) ? `
+      <div class="form-group" style="margin-top:0.75rem;">
+        <label>Nuevo teléfono (permiso del admin)</label>
+        <div style="display:flex;gap:0.5rem;">
+          <select id="edit-prefijo" style="width:110px;background:#020617;border:1px solid #334155;color:#f1f5f9;border-radius:0.6rem;padding:0.55rem;">
+            <option value="0412">0412</option>
+            <option value="0422">0422</option>
+            <option value="0414">0414</option>
+            <option value="0424">0424</option>
+            <option value="0416">0416</option>
+            <option value="0426">0426</option>
+          </select>
+          <input type="tel" id="edit-telefono" maxlength="7" placeholder="1234567" inputmode="numeric" style="flex:1;background:#020617;border:1px solid #334155;color:#f1f5f9;border-radius:0.6rem;padding:0.55rem 0.75rem;" />
+        </div>
+        <button class="btn-accent" style="margin-top:0.6rem;" onclick="guardarTelefonoPermiso()">Guardar teléfono</button>
+      </div>` : '' }
 
+      ${ (currentUser.email && String(currentUser.email).trim()) ? `
+      <div class="perfil-dato">
+        <div class="perfil-dato-label">Correo electrónico</div>
+        <div class="perfil-dato-valor">${currentUser.email}</div>
+      </div>
+      ` : `
       <div class="form-group" style="margin-top:1.25rem;">
         <label>Correo electrónico</label>
-        <input type="email" id="input-correo" value="${currentUser.email || ''}" placeholder="ejemplo@gmail.com" />
+        <input type="email" id="input-correo" value="" placeholder="ejemplo@gmail.com" />
       </div>
+      <button class="btn-accent" onclick="guardarCorreo()">Guardar correo</button>
+      `}
 
-      <button class="btn-accent" onclick="guardarCorreo()">
-        Guardar correo
-      </button>
+      ${renderFacturasUsuario()}
     </div>
   `;
 }
+
+function renderFacturasUsuario() {
+  const memberships = JSON.parse(localStorage.getItem('ciclosan_memberships') || '[]')
+    .filter(m => m.userId === currentUser.id && m.comprobanteTurno);
+  if (!memberships.length) return '';
+  return `
+    <div style="margin-top:1.5rem;">
+      <div class="detail-section-title" style="color:#38bdf8;font-size:0.75rem;font-weight:700;text-transform:uppercase;margin-bottom:0.5rem;">Mis facturas de cobro</div>
+      ${memberships.map(m => {
+        const f = m.comprobanteTurno;
+        return `
+          <div class="perfil-dato" style="cursor:pointer;" data-factura='${JSON.stringify(f).replace(/'/g, "&#39;")}' onclick="verMiFacturaEl(this)">
+            <div class="perfil-dato-label">Turno ${f.turno} · ${f.san || ''}</div>
+            <div class="perfil-dato-valor" style="color:#34d399;">Bs ${f.monto} · Ver</div>
+          </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+window.verMiFacturaEl = function(el) {
+  let f;
+  try { f = JSON.parse(el.getAttribute('data-factura')); } catch(e) { return; }
+  mostrarComprobanteImagen(f);
+};
+
+window.mostrarComprobanteImagen = function(f) {
+  const fecha = new Date(f.fecha).toLocaleString('es-VE', { timeZone: 'America/Caracas' });
+  const W = 720, H = 1000;
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#0ea5e9';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(24, 24, W - 48, H - 48);
+
+  // Header
+  ctx.fillStyle = '#0284c7';
+  ctx.fillRect(24, 24, W - 48, 120);
+
+  function drawBody() {
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 34px Inter, Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('CicloSan', 140, 88);
+    ctx.font = '16px Inter, Arial, sans-serif';
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillText('Comprobante de pago de turno', 140, 118);
+
+    ctx.textAlign = 'left';
+    const rows = [
+      ['Nº Factura', f.id || '—'],
+      ['Fecha', fecha],
+      ['Beneficiario', f.beneficiario || '—'],
+      ['Cédula', f.cedulaBenef || '—'],
+      ['San', f.san || '—'],
+      ['Turno', String(f.turno || '—')],
+      ['Monto pagado', 'Bs ' + (f.monto || '—')],
+      ['Referencia', f.referencia || '—'],
+      ['Banco origen', f.bancoOrigen || '—'],
+      ['Cédula del pago', f.cedulaPago || '—'],
+      ['Teléfono del pago', f.telefonoPago || '—']
+    ];
+    let y = 200;
+    rows.forEach((row, i) => {
+      if (i % 2 === 0) {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(48, y - 28, W - 96, 52);
+      }
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '16px Inter, Arial, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(row[0], 64, y);
+      ctx.fillStyle = row[0] === 'Monto pagado' ? '#38bdf8' : '#f1f5f9';
+      ctx.font = row[0] === 'Monto pagado' ? 'bold 20px Inter, Arial, sans-serif' : 'bold 16px Inter, Arial, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(String(row[1]), W - 64, y);
+      y += 52;
+    });
+
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(48, H - 130, W - 96, 2);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '14px Inter, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Documento oficial de CicloSan', W / 2, H - 90);
+    ctx.fillText('Conserva este documento como respaldo del pago', W / 2, H - 66);
+
+    const dataUrl = canvas.toDataURL('image/png');
+    window._facturaDataUrl = dataUrl;
+    window._facturaNombre = (f.id || 'comprobante') + '.png';
+
+    const html = `
+      <div id="modal-mi-factura" class="modal-overlay active">
+        <div class="modal-backdrop" onclick="document.getElementById('modal-mi-factura').remove()"></div>
+        <div class="modal-container">
+          <div class="modal-content" style="max-width:400px;max-height:92vh;overflow:auto;">
+            <button class="modal-close" onclick="document.getElementById('modal-mi-factura').remove()">×</button>
+            <div style="padding:1rem;text-align:center;">
+              <div style="font-weight:700;margin-bottom:0.75rem;">Comprobante digital</div>
+              <img src="${dataUrl}" alt="Comprobante" style="width:100%;border-radius:0.75rem;border:1px solid #1e293b;" />
+            </div>
+            <div style="padding:0 1.25rem 1.5rem;display:flex;flex-direction:column;gap:0.5rem;">
+              <button class="btn-accent" onclick="descargarMiFacturaImg()">Descargar imagen</button>
+              <button class="btn-accent" style="background:#1e293b;" onclick="compartirMiFacturaImg()">Compartir</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    document.body.insertAdjacentHTML('beforeend', html);
+  }
+
+  // Logo
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = function() {
+    try {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(48, 48, 72, 72, 16);
+      ctx.clip();
+      ctx.drawImage(img, 48, 48, 72, 72);
+      ctx.restore();
+    } catch (e) {}
+    drawBody();
+  };
+  img.onerror = function() { drawBody(); };
+  img.src = '/icons/icon-192.png';
+};
+
+window.descargarMiFacturaImg = function() {
+  if (!window._facturaDataUrl) return;
+  const a = document.createElement('a');
+  a.href = window._facturaDataUrl;
+  a.download = window._facturaNombre || 'comprobante-ciclosan.png';
+  document.body.appendChild(a); a.click(); a.remove();
+};
+
+window.compartirMiFacturaImg = async function() {
+  if (!window._facturaDataUrl) return;
+  try {
+    const res = await fetch(window._facturaDataUrl);
+    const blob = await res.blob();
+    const file = new File([blob], window._facturaNombre || 'comprobante.png', { type: 'image/png' });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Comprobante CicloSan', text: 'Comprobante de pago de turno' });
+      return;
+    }
+  } catch (e) {}
+  descargarMiFacturaImg();
+  if (typeof mostrarExito === 'function') mostrarExito('Imagen descargada');
+};
 
 window.guardarCorreo = function() {
   const nuevoCorreo = document.getElementById('input-correo').value.trim();
@@ -218,6 +406,12 @@ function renderDireccion() {
 }
 
 window.guardarDireccion = function() {
+  const dir = currentUser.direccion || {};
+  const permisos = currentUser.permisosEdicion || {};
+  if (dir.guardada && !permisos.direccion) {
+    mostrarAviso('La dirección ya está bloqueada. Pide al administrador que habilite la edición.');
+    return;
+  }
   const estado = document.getElementById('dir-estado').value.trim();
   const municipio = document.getElementById('dir-municipio').value.trim();
   const detalle = document.getElementById('dir-detalle').value.trim();
@@ -243,7 +437,15 @@ window.guardarDireccion = function() {
   }
 
   currentUser.direccion = direccion;
+  // consumir permiso de una vez
+  if (currentUser.permisosEdicion) currentUser.permisosEdicion.direccion = false;
   localStorage.setItem('ciclosan_current_user', JSON.stringify(currentUser));
+  const users2 = getUsers();
+  const ix = users2.findIndex(u => u.id === currentUser.id);
+  if (ix !== -1) {
+    users2[ix].permisosEdicion = currentUser.permisosEdicion || {};
+    saveUsers(users2);
+  }
 
   renderDireccion();
   mostrarExito('Dirección guardada correctamente');
@@ -308,13 +510,14 @@ function renderBancarios() {
             </div>
             <div class="custom-select-options" id="prefijo-banco-options">
               <div class="custom-select-option" onclick="seleccionarPrefijoBanco('0412')">0412</div>
+              <div class="custom-select-option" onclick="seleccionarPrefijoBanco('0422')">0422</div>
               <div class="custom-select-option" onclick="seleccionarPrefijoBanco('0414')">0414</div>
               <div class="custom-select-option" onclick="seleccionarPrefijoBanco('0424')">0424</div>
               <div class="custom-select-option" onclick="seleccionarPrefijoBanco('0416')">0416</div>
               <div class="custom-select-option" onclick="seleccionarPrefijoBanco('0426')">0426</div>
             </div>
           </div>
-          <input type="text" id="banco-telefono" placeholder="1234567" maxlength="7" 
+          <input type="text" id="banco-telefono" placeholder="1234567" maxlength="7" inputmode="numeric" 
                  value="${bancarios.telefono ? bancarios.telefono.slice(4) : ''}" />
           <input type="hidden" id="banco-prefijo" value="${bancarios.telefono ? bancarios.telefono.slice(0,4) : '0424'}" />
         </div>
@@ -354,6 +557,12 @@ function renderBancarios() {
 }
 
 window.guardarDatosBancarios = function() {
+  const bancarios = currentUser.datosBancarios || {};
+  const permisos = currentUser.permisosEdicion || {};
+  if (bancarios.banco && !permisos.banco) {
+    mostrarAviso('Los datos de pago están bloqueados. Pide al administrador que habilite la edición.');
+    return;
+  }
   const prefijo = document.getElementById('banco-prefijo').value;
   const telefono = document.getElementById('banco-telefono').value.trim();
   const banco = document.getElementById('banco-nombre').value;
@@ -361,6 +570,10 @@ window.guardarDatosBancarios = function() {
 
   if (!telefono || !banco || !cuenta) {
     mostrarAviso('Completa todos los campos');
+    return;
+  }
+  if (telefono.length !== 7) {
+    mostrarAviso('El teléfono debe tener exactamente 7 dígitos (11 en total con el prefijo)');
     return;
   }
 
@@ -578,5 +791,154 @@ window.seleccionarMunicipio = function(municipio) {
   document.getElementById('municipio-selected-text').style.color = '#f1f5f9';
   document.getElementById('municipio-options').classList.remove('open');
 };
+
+
+function esClaveSegura(clave) {
+  if (clave.length < 8) return false;
+  if (!/[A-Z]/.test(clave)) return false;
+  if (!/[a-z]/.test(clave)) return false;
+  if (!/[0-9]/.test(clave)) return false;
+  return true;
+}
+
+function renderClave() {
+  const container = document.getElementById('seccion-clave');
+  if (!container) return;
+
+  container.innerHTML = `
+    <div class="perfil-card">
+      <div style="font-size:0.9rem; color:#94a3b8; margin-bottom:1.25rem;">
+        Cambia tu contraseña de acceso
+      </div>
+
+      <div class="form-group">
+        <label>Clave actual</label>
+        <div class="password-wrapper">
+          <input type="password" id="clave-actual" placeholder="Tu clave actual" />
+          <button type="button" class="toggle-password" onclick="togglePasswordInput('clave-actual', this)">👁</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Nueva clave</label>
+        <div class="password-wrapper">
+          <input type="password" id="clave-nueva" placeholder="Mínimo 8 caracteres" />
+          <button type="button" class="toggle-password" onclick="togglePasswordInput('clave-nueva', this)">👁</button>
+        </div>
+        <div style="font-size:0.75rem; color:#64748b; margin-top:0.35rem;">
+          Mayúscula, minúscula, número y mínimo 8 caracteres
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Repetir nueva clave</label>
+        <div class="password-wrapper">
+          <input type="password" id="clave-nueva2" placeholder="Repite la nueva clave" />
+          <button type="button" class="toggle-password" onclick="togglePasswordInput('clave-nueva2', this)">👁</button>
+        </div>
+      </div>
+
+      <button class="btn-accent" onclick="cambiarClave()">Guardar nueva clave</button>
+
+      <div style="text-align:center; margin-top:1.25rem;">
+        <button type="button" onclick="recuperarClaveDesdePerfil()"
+                style="background:none;border:none;color:#38bdf8;font-size:0.9rem;cursor:pointer;">
+          ¿No recuerdas tu clave? Recuperar
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+window.togglePasswordInput = function(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  if (input.type === 'password') {
+    input.type = 'text';
+    btn.textContent = '🙈';
+  } else {
+    input.type = 'password';
+    btn.textContent = '👁';
+  }
+};
+
+window.cambiarClave = function() {
+  const actual = document.getElementById('clave-actual').value;
+  const nueva = document.getElementById('clave-nueva').value;
+  const nueva2 = document.getElementById('clave-nueva2').value;
+
+  if (!actual || !nueva || !nueva2) {
+    mostrarAviso('Completa todos los campos');
+    return;
+  }
+  if (actual !== currentUser.password) {
+    mostrarAviso('La clave actual es incorrecta');
+    return;
+  }
+  if (!esClaveSegura(nueva)) {
+    mostrarAviso('La nueva clave debe tener mínimo 8 caracteres, mayúscula, minúscula y número');
+    return;
+  }
+  if (nueva !== nueva2) {
+    mostrarAviso('Las nuevas claves no coinciden');
+    return;
+  }
+
+  const users = getUsers();
+  const index = users.findIndex(u => u.id === currentUser.id);
+  if (index !== -1) {
+    users[index].password = nueva;
+    saveUsers(users);
+  }
+  currentUser.password = nueva;
+  localStorage.setItem('ciclosan_current_user', JSON.stringify(currentUser));
+  mostrarExito('Clave actualizada correctamente');
+  renderClave();
+};
+
+window.recuperarClaveDesdePerfil = function() {
+  if (!currentUser.email) {
+    mostrarAviso('Primero registra un correo en Mis Datos para poder recuperar tu clave.');
+    return;
+  }
+  mostrarExito('Se enviará un enlace a: ' + currentUser.email + '. (Se activará completamente con Supabase)');
+};
+
+
+window.guardarTelefonoPermiso = function() {
+  try {
+    const users = getUsers();
+    const fresh = users.find(u => u.id === currentUser.id) || currentUser;
+    const permisos = (fresh.permisosEdicion || currentUser.permisosEdicion || {});
+    if (!permisos.telefono) {
+      mostrarAviso('No tienes permiso para cambiar el teléfono');
+      return;
+    }
+    const prefijo = document.getElementById('edit-prefijo')?.value;
+    const num = (document.getElementById('edit-telefono')?.value || '').trim();
+    if (!prefijo || num.length !== 7 || !/^\d{7}$/.test(num)) {
+      mostrarAviso('El teléfono debe tener exactamente 7 dígitos (11 en total con el prefijo)');
+      return;
+    }
+    const telefono = prefijo + num;
+    const index = users.findIndex(u => u.id === currentUser.id);
+    if (index === -1) {
+      mostrarAviso('No se encontró el usuario');
+      return;
+    }
+    users[index].telefono = telefono;
+    users[index].permisosEdicion = users[index].permisosEdicion || {};
+    users[index].permisosEdicion.telefono = false;
+    saveUsers(users);
+    currentUser = users[index];
+    localStorage.setItem('ciclosan_current_user', JSON.stringify(currentUser));
+    mostrarExito('Teléfono actualizado correctamente');
+    renderDatos();
+  } catch (e) {
+    console.error(e);
+    mostrarAviso('Error al guardar el teléfono');
+  }
+};
+
 
 init();
