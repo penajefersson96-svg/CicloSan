@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/css/styles.css" />
 </head>
 <body>
+  <script src="/js/loader.js"></script>
 
   <nav class="navbar">
     <div class="navbar-inner">
@@ -193,8 +194,25 @@
           </div>
 
           <div class="form-group">
-            <label for="reg-cedula">Cédula</label>
-            <input type="text" id="reg-cedula" required placeholder="V12345678" />
+            <label for="reg-cedula">Documento de identidad</label>
+            <div class="telefono-row">
+              <div class="custom-select prefijo-select">
+                <div class="custom-select-trigger" onclick="toggleTipoDocReg()">
+                  <span id="tipodoc-reg-text" style="color:#f1f5f9;">V</span>
+                  <span>▾</span>
+                </div>
+                <div class="custom-select-options" id="tipodoc-reg-options">
+                  <div class="custom-select-option" onclick="seleccionarTipoDocReg('V')">V</div>
+                  <div class="custom-select-option" onclick="seleccionarTipoDocReg('E')">E</div>
+                  <div class="custom-select-option" onclick="seleccionarTipoDocReg('P')">P</div>
+                </div>
+              </div>
+              <input type="hidden" id="reg-tipodoc" value="V" />
+              <input type="text" id="reg-cedula" required placeholder="12345678" maxlength="15" inputmode="numeric" autocomplete="off" class="telefono-num" />
+            </div>
+            <div id="doc-hint" style="font-size:0.75rem; color:#64748b; margin-top:0.35rem;">
+              Solo el número, sin puntos ni letra (entre 5 y 9 dígitos)
+            </div>
           </div>
 
           <div class="form-group">
@@ -270,13 +288,6 @@
   </div>
 
   <script type="module" src="/js/main.js"></script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
-      });
-    }
-  </script>
   <script src="/js/pwa.js"></script>
   <script src="js/navigation.js"></script>
 </body>

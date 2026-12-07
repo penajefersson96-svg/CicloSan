@@ -24,6 +24,7 @@ async function init() {
     window.location.href = '/index.html';
     return;
   }
+  window.CSLoader?.hide();
 
   currentUser = session.user;
   userNameEl.textContent = `${currentUser.nombre} ${currentUser.apellido}`;

@@ -72,6 +72,7 @@ function showModal(tab = 'login') {
 }
 
 function hideModal() {
+  if (document.body.classList.contains('is-app')) return;
   modal.classList.remove('active');
 }
 
@@ -126,7 +127,6 @@ document.getElementById('hero-register')?.addEventListener('click', () => showMo
   if (!seg) return;
   const MONTO = 100000;
   const fmt = (n) => 'Bs ' + Math.round(n).toLocaleString('es-VE');
-  
   function pintar(n) {
     document.getElementById('ex-cuota').textContent = fmt(MONTO / n);
     document.getElementById('ex-semanas').textContent = n + ' semanas';
@@ -152,7 +152,7 @@ formLogin?.addEventListener('submit', async (e) => {
   const identifier = document.getElementById('login-identifier').value.trim();
   const password = document.getElementById('login-password').value;
   try {
-    await login(identifier, password);
+    await CSLoader.wrap(e.submitter, () => login(identifier, password));
     showToast('¡Bienvenido de nuevo!');
     setTimeout(() => { window.location.href = '/app.html'; }, 700);
   } catch (err) {
@@ -163,10 +163,20 @@ formLogin?.addEventListener('submit', async (e) => {
 // REGISTRO
 formRegister?.addEventListener('submit', async (e) => {
   e.preventDefault();
-  
-  let cedula = document.getElementById('reg-cedula').value.trim().toUpperCase();
-  if (/^\d+$/.test(cedula)) cedula = 'V' + cedula;
-  
+
+  const tipoDoc = document.getElementById('reg-tipodoc').value || 'V';
+  const numDoc = document.getElementById('reg-cedula').value.trim().toUpperCase().replace(/[\s.\-]/g, '');
+  if (tipoDoc === 'P') {
+    if (!/^[A-Z0-9]{5,15}$/.test(numDoc)) {
+      showToast('Pasaporte inválido: usa solo letras y números (5 a 15 caracteres)', true);
+      return;
+    }
+  } else if (!/^\d{5,9}$/.test(numDoc)) {
+    showToast('Escribe solo el número de tu documento, sin letra ni puntos (5 a 9 dígitos)', true);
+    return;
+  }
+  const cedula = tipoDoc + numDoc;
+
   const emailReg = document.getElementById('reg-email').value.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailReg)) {
     showToast('Escribe un correo válido. Es obligatorio', true);
@@ -176,19 +186,19 @@ formRegister?.addEventListener('submit', async (e) => {
     showToast('Debes aceptar los Términos y la Política de Privacidad', true);
     return;
   }
-  
+
   const prefijo = document.getElementById('reg-prefijo').value;
   const telefonoNum = document.getElementById('reg-telefono').value.trim();
-  
+
   if (telefonoNum.length !== 7) {
     showToast('El teléfono debe tener exactamente 7 dígitos (11 en total con el prefijo)', true);
     return;
   }
-  
+
   const telefono = prefijo + telefonoNum;
   const password = document.getElementById('reg-password').value;
   const password2 = document.getElementById('reg-password2').value;
-  
+
   if (!esClaveSegura(password)) {
     showToast('La clave debe tener mínimo 8 caracteres, una mayúscula, una minúscula y un número', true);
     return;
@@ -197,7 +207,7 @@ formRegister?.addEventListener('submit', async (e) => {
     showToast('Las contraseñas no coinciden', true);
     return;
   }
-  
+
   const data = {
     nombre: document.getElementById('reg-nombre').value.trim(),
     apellido: document.getElementById('reg-apellido').value.trim(),
@@ -208,13 +218,13 @@ formRegister?.addEventListener('submit', async (e) => {
     pais: document.getElementById('reg-pais')?.value || 'Venezuela',
     aceptoTerminos: true,
     referredBy: (
-      (document.getElementById('reg-codigo-promo')?.value || '').trim().toUpperCase() ||
-      (sessionStorage.getItem('ciclosan_ref') || '').trim().toUpperCase() ||
-      null
+      (document.getElementById('reg-codigo-promo')?.value || '').trim().toUpperCase()
+      || (sessionStorage.getItem('ciclosan_ref') || '').trim().toUpperCase()
+      || null
     ) || null
   };
   try {
-    const r = await register(data);
+    const r = await CSLoader.wrap(e.submitter, () => register(data));
     limpiarCodigoPromotorUI();
     if (r.necesitaConfirmar) {
       showToast('Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.');
@@ -252,7 +262,7 @@ document.getElementById('btn-forgot')?.addEventListener('click', () => {
     </div>
   `;
   document.body.insertAdjacentHTML('beforeend', html);
-  
+
   document.getElementById('btn-enviar-recuperacion').onclick = async () => {
     const email = document.getElementById('recuperar-email').value.trim().toLowerCase();
     if (!email) {
@@ -269,9 +279,18 @@ document.getElementById('btn-forgot')?.addEventListener('click', () => {
   };
 });
 
+// Modo app (instalada o Play Store): se salta la presentación y va directo al acceso
+const modoApp = window.matchMedia('(display-mode: standalone)').matches
+  || window.navigator.standalone === true
+  || new URLSearchParams(location.search).get('app') === '1';
+if (modoApp) {
+  document.body.classList.add('is-app');
+  window.CSLoader?.show('Cargando…');
+}
 getCurrentSession().then(session => {
-  if (session) window.location.href = '/app.html';
-});
+  if (session) { window.location.href = '/app.html'; return; }
+  if (modoApp) showModal('login');
+}).catch(() => {}).finally(() => { if (modoApp) window.CSLoader?.hide(); });
 
 
 window.togglePaisReg = function() {
@@ -286,6 +305,27 @@ window.seleccionarPaisReg = function(valor) {
   document.getElementById('pais-reg-options')?.classList.remove('open');
 };
 
+
+window.toggleTipoDocReg = function() {
+  document.querySelectorAll('#auth-modal .custom-select-options.open').forEach(el => {
+    if (el.id !== 'tipodoc-reg-options') el.classList.remove('open');
+  });
+  document.getElementById('tipodoc-reg-options')?.classList.toggle('open');
+};
+window.seleccionarTipoDocReg = function(val) {
+  document.getElementById('reg-tipodoc').value = val;
+  document.getElementById('tipodoc-reg-text').textContent = val;
+  document.getElementById('tipodoc-reg-options')?.classList.remove('open');
+  const inp = document.getElementById('reg-cedula');
+  const hint = document.getElementById('doc-hint');
+  if (val === 'P') {
+    inp.inputMode = 'text'; inp.placeholder = 'A1234567';
+    hint.textContent = 'Solo letras y números del pasaporte (5 a 15 caracteres)';
+  } else {
+    inp.inputMode = 'numeric'; inp.placeholder = '12345678';
+    hint.textContent = 'Solo el número, sin puntos ni letra (entre 5 y 9 dígitos)';
+  }
+};
 
 window.togglePrefijoReg = function() {
   document.querySelectorAll('#auth-modal .custom-select-options.open').forEach(el => {

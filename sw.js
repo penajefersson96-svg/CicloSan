@@ -1,4 +1,4 @@
-const CACHE = 'ciclosan-v0.3.2';
+const CACHE = 'ciclosan-v0.3.4';
 const ASSETS = [
   '/',
   '/index.html',
@@ -16,6 +16,7 @@ const ASSETS = [
   '/js/pagos.js',
   '/js/perfil.js',
   '/js/pwa.js',
+  '/js/loader.js',
   '/js/reset.js',
   '/js/navigation.js',
   '/js/config.js',
@@ -25,9 +26,11 @@ const ASSETS = [
   '/icons/icon-512.png'
 ];
 
+// La versión nueva espera hasta que el usuario toque "Actualizar" (ver js/pwa.js).
+// Los archivos se piden primero a la red, así siempre ves lo último cuando hay internet.
 self.addEventListener('install', (e) => {
   e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE).then((c) => c.addAll(ASSETS))
   );
 });
 
