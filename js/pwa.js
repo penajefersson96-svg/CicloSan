@@ -85,37 +85,47 @@
     setTimeout(showInstallBanner, 2500);
   }
 
-  // Auto update
+  // Actualizaciones: el servicio nuevo espera y se avisa al usuario (sin recargar a mitad de un pago).
   if ('serviceWorker' in navigator) {
+    let userAccepted = false;
+
+    function showUpdateToast(worker) {
+      ensureBannerStyles();
+      let t = document.getElementById('pwa-update-toast');
+      if (!t) {
+        t = document.createElement('div');
+        t.id = 'pwa-update-toast';
+        t.innerHTML = '<span>Nueva versión disponible</span><button type="button">Actualizar</button>';
+        document.body.appendChild(t);
+      }
+      t.querySelector('button').onclick = () => {
+        userAccepted = true;
+        worker.postMessage('SKIP_WAITING');
+      };
+      t.classList.add('show');
+    }
+
     navigator.serviceWorker.register('/sw.js').then((reg) => {
+      // Ya había una versión nueva esperando (se descargó en otra visita)
+      if (reg.waiting && navigator.serviceWorker.controller) showUpdateToast(reg.waiting);
+
       reg.addEventListener('updatefound', () => {
         const nw = reg.installing;
         if (!nw) return;
         nw.addEventListener('statechange', () => {
-          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-            ensureBannerStyles();
-            let t = document.getElementById('pwa-update-toast');
-            if (!t) {
-              t = document.createElement('div');
-              t.id = 'pwa-update-toast';
-              t.innerHTML = `<span>Nueva versión disponible</span><button type="button">Actualizar</button>`;
-              document.body.appendChild(t);
-              t.querySelector('button').onclick = () => {
-                nw.postMessage('SKIP_WAITING');
-                window.location.reload();
-              };
-            }
-            t.classList.add('show');
-          }
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) showUpdateToast(nw);
         });
       });
+
+      // Buscar versión nueva al volver a la app y cada 30 minutos con la app abierta
+      const check = () => reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+      setInterval(check, 30 * 60 * 1000);
     }).catch(() => {});
 
-    let refreshing = false;
+    // Recargar solo si el usuario tocó "Actualizar" (nunca en la primera instalación)
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (refreshing) return;
-      refreshing = true;
-      window.location.reload();
+      if (userAccepted) window.location.reload();
     });
   }
 })();

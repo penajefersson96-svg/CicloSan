@@ -113,6 +113,7 @@ async function init() {
     window.location.href = '/index.html';
     return;
   }
+  window.CSLoader?.hide();
 
   const user = session.user;
   userNameEl.textContent = `${user.nombre} ${user.apellido}`;

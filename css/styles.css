@@ -1121,6 +1121,18 @@ input, textarea, select, [contenteditable="true"], .allow-select, #promo-link, c
   z-index: 100;
   min-width: 6.5rem;
 }
+#tipodoc-reg-options {
+  z-index: 100;
+  min-width: 6.5rem;
+}
+/* El selector abierto debe quedar por encima de los campos de abajo */
+.auth-form .custom-select:has(.custom-select-options.open) { z-index: 60; }
+
+/* Modo app (instalada / Play Store): sin página de presentación, solo acceso */
+body.is-app .hero, body.is-app .how-it-works, body.is-app .landing-sec,
+body.is-app .cta-final, body.is-app .site-footer, body.is-app .nav-actions { display: none !important; }
+body.is-app .modal-close, body.is-app #auth-backdrop { display: none; }
+body.is-app { min-height: 100vh; }
 
 
 /* ===== Landing: secciones inferiores ===== */
