@@ -1,9 +1,11 @@
-# CicloSan — Documentación del proyecto (v0.2.2)
+# CicloSan — Documentación del proyecto (v0.3.4)
 
 **App de ahorro colaborativo (San / tanda / cadena de turnos) orientada a Venezuela.**  
-Stack actual: **HTML / CSS / JS vanilla + localStorage**, preparada para migrar a **Supabase** y desplegarse como **PWA** (y más adelante Play Store).
+Stack actual: **HTML / CSS / JS vanilla** + **Supabase** (migración en curso: auth ya conectada, el resto aún en localStorage), publicada en **Cloudflare Pages** como **PWA** (y más adelante Play Store).
 
 > Este README es la guía de continuidad para otro asistente (Claude, etc.) y para el dueño del producto.
+>
+> **Regla de trabajo acordada:** el trabajo se hace **por partes** y este README se actualiza al terminar cada parte (ver §16 Registro de avances y §17 Visión).
 
 ---
 
@@ -215,16 +217,17 @@ Empaquetar la misma web como TWA (Trusted Web Activity) o Capacitor. El README y
 
 ### Pendiente inmediato / corto plazo
 - [ ] Conectar **Supabase** (auth + tablas + RLS)
-- [ ] Recovery de clave real por email (participante, promotor, admin)
+- [x] Recovery de clave y verificación de cuenta por correo (SMTP configurado en Supabase; participante). Pendiente: promotor y admin
+- [x] Deploy en Cloudflare Pages; su URL ya está registrada en Supabase Auth
 - [ ] Notificaciones push (opcional, después de Supabase)
 - [x] Términos y condiciones / privacidad (borrador: completar campos `[...]` y revisión legal)
 - [ ] Pruebas end-to-end del flujo promotor en dominio real
 - [ ] Hardening seguridad (hoy todo el “secreto” está en el cliente)
 
 ### Medio plazo
-- [ ] Deploy Cloudflare Pages + dominio
+- [x] Deploy Cloudflare Pages (dominio propio: pendiente, ver §17)
 - [ ] Observabilidad básica (errores)
-- [ ] Multi-país (estructura `pais` ya iniciada; bancos/docs/moneda por país)
+- [ ] Multi-país (en curso: parche 1.3 entregado; bancos/documentos/estados/zona horaria por país pendientes, ver §18)
 - [ ] Publicación Play Store (TWA/Capacitor)
 
 ---
@@ -279,5 +282,80 @@ Empaquetar la misma web como TWA (Trusted Web Activity) o Capacitor. El README y
 - Proyecto: `qaytntwhrrnczyulfejy` (us-east-1). Config en `js/config.js` (solo clave publishable).
 - `supabase/schema.sql`: tablas, RLS, funciones (mora, comisión, retiros). Se ejecuta en SQL Editor.
 - Probado localmente (Postgres): roles protegidos, aislamiento entre usuarios, mora 5%/día, comisión de promotor, retiros.
-- Pendiente: conectar el código (auth, sanes, pagos, admin, promotor) a Supabase.
-- versión 0.3.2
+- Conectado a Supabase hoy: `js/auth.js` (registro/login/recuperación) y `js/reset.js`. Siguen en localStorage: `app.js`, `pagos.js`, `perfil.js`, `admin/js/admin.js`, `promotor/js/promotor.js`.
+- Parches ya aplicados: `patch_1_1.sql` (edición controlada de dirección/pago/teléfono), `patch_1_2.sql` (tipo y número de documento).
+- Parche `patch_1_3.sql` (países): entregado, **pendiente de ejecutar y verificar** (ver §16).
+- Aviso pendiente: `admin/js/admin-config.js` aún trae usuario/clave del admin en texto plano; reemplazar por el rol `admin` de `profiles` antes de abrir al público.
+
+
+---
+
+## 16. Registro de avances (se actualiza al cerrar cada parte)
+
+| Parte | Qué incluye | Estado |
+|-------|-------------|--------|
+| 0 | Esquema base (`schema.sql`) + parches 1.1 y 1.2; auth conectada; Cloudflare Pages + correos | Hecho |
+| 1 | **Países:** tabla `paises`, `pais_codigo` en perfiles y sanes, candado de país al unirse, datos de pago por país, admins por país (`supabase/patch_1_3.sql`) | SQL entregado; falta que el dueño lo ejecute y confirme el resultado de la consulta de verificación |
+| 2 | **Tasa BCV automática + sanes en USD + ventana de datos de pago** (monto y datos juntos 3 días antes, recalculado a diario) | Siguiente |
+| 3 | Conectar `app.js` (listar sanes por país/moneda, unirse) a Supabase | Pendiente |
+| 4 | Conectar `pagos.js` y `perfil.js` (incluye **foto de perfil**, Supabase Storage) | Pendiente |
+| 5 | Conectar admin (con selector de país) y promotor; quitar credenciales del código | Pendiente |
+| 6 | Bancos, tipos de documento, estados/ciudades y zona horaria por país | Pendiente |
+| 7 | Versión de tienda: quitar landing, dominio propio, Play Store | Futuro (ver §17) |
+| 8 | Verificación de identidad (foto + rostro) y pasarela de pago | Futuro (ver §17) |
+
+Al ejecutar un parche SQL: pegar completo en Supabase → SQL Editor → Run; el último resultado que devuelve es la verificación que se comparte para confirmar el estado.
+
+---
+
+## 17. Visión del producto (dicha por el dueño)
+
+**Fase actual – prueba cerrada:** la app se prueba primero con amigos, conocidos y familiares, como PWA en Cloudflare Pages + Supabase (plan gratuito).
+
+**Si la prueba funciona – versión de tienda:**
+- Publicar en **Play Store** (empaquetar la web como TWA o Capacitor; mismo backend Supabase).
+- Comprar **dominio propio en Cloudflare** y pasar Supabase a **plan de pago**.
+- **Quitar la página principal explicativa:** la app abre solo con **login y registro**, para que se vea profesional. La explicación, capturas e imágenes informativas pasan a la ficha de Play Store. (Hasta entonces la landing se mantiene; los links `?ref=` de promotores deben seguir llegando al registro.)
+- Antes de publicar: revisar las políticas de Google Play aplicables a apps que manejan dinero/ahorro y completar su formulario de seguridad de datos.
+
+**Más adelante – anti-fraude:**
+- **Foto de perfil desde ya** (parte 4).
+- **Verificación de identidad:** foto de la persona y escaneo/validación de rostro para comprobar que es real y evitar estafas contra la app. Decisión pendiente: los datos biométricos son sensibles (consentimiento expreso en los Términos, mínima retención, almacenamiento cifrado, revisión legal por país). Valorar un proveedor de verificación de identidad en vez de guardar rostros propios.
+- **Pasarela de pago** (puente de pago) con suscripción: proveedor aún sin elegir; buscar opciones vigentes para cada país cuando llegue el momento.
+
+---
+
+## 18. Multi-país (parche 1.3)
+
+**Decisión:** el país es un dato de cada registro, no solo del perfil. Un usuario de un país solo ve y solo puede unirse a sanes de ese país; el servidor lo exige (`unirse_san` lanza `PAIS_DISTINTO`) y el usuario no puede cambiar su país (`profiles_guard`).
+
+**Modelo:**
+- `paises` (código ISO-2, nombre, moneda, símbolo, zona horaria, activo). Hoy solo `VE` activo.
+- `profiles.pais_codigo` y `sanes.pais_codigo` (las filas existentes quedan en `VE`). `profiles.pais` (texto) se mantiene por compatibilidad con el front.
+- `pais_pagos`: datos de Pago Móvil del admin por país, legibles solo por el admin. Reemplaza a `admin_settings` (que sigue existiendo hasta que el front se conecte; no usarla en código nuevo).
+- `admin_paises`: limita un admin a ciertos países. Sin filas = ve todos. `is_admin_de(pais)` se usa ya en las políticas de `profiles`, `sanes`, `paises` y `pais_pagos`.
+- Registro: `handle_new_user` valida el país contra `paises` (acepta `pais_codigo` o `pais`; error `PAIS_NO_DISPONIBLE`). `paises_activos()` lista los países para el selector de registro (sirve antes de iniciar sesión).
+
+**Admin sin mezclar países (para cuando se conecte el panel):** selector de país fijo en la cabecera y todas las consultas filtradas por ese país; pagos y retiros se filtran por el país del perfil dueño.
+
+**Pendiente de esta línea:**
+- Mensajes de error nuevos en el front: `PAIS_NO_DISPONIBLE`, `PAIS_DISTINTO`.
+- Bancos por país (hoy la lista VE está fija en el JS) y tipos de documento por país (`profiles_cedula_formato` solo admite V/E/P/J).
+- Estados y ciudades por país (hoy `direccion` guarda estado y municipio de Venezuela).
+- `hoy_ve()` y `_calc_cuota` usan fijo `America/Caracas`: deben leer la zona horaria del país del San.
+- Las políticas de `memberships`, `pagos`, `retiros` y `promoters` siguen usando `is_admin()` (todo país); pasarlas a `is_admin_de` cuando exista un admin limitado a un país.
+
+---
+
+## 19. Sanes en dólares y tasa BCV (decisiones del dueño; se implementa en la parte 2)
+
+- Mismas reglas que el San en bolívares (cupos 5/10, comisión 15% / 13%, mora 5% diario desde el 2.º día), calculadas **en dólares** (`sanes.moneda = 'USD'`).
+- **Tasa:** API `https://ve.dolarapi.com/v1/dolares/oficial`, campo `promedio` (es la misma que ya usa el proyecto Doriteque, que la consulta desde el navegador). En CicloSan la tasa **no** se consulta desde el celular: se actualiza **sola en el servidor**, se guarda en una tabla `tasas` con fecha y fuente, y si la API falla se conserva la última tasa y el admin puede cargarla a mano.
+- **Se paga en bolívares a la tasa del día del pago.** El servidor calcula el monto en Bs; el usuario no lo decide. Cada pago guarda monto USD, tasa usada y monto Bs.
+- **Visibilidad:** en el San en Bs el monto está siempre visible. En el San en USD el **monto y los datos de pago se revelan juntos 3 días antes de la fecha de pago**, y el monto se recalcula cada día (tasa + mora) hasta que paguen; así cada cuota.
+- **Turno cobrado:** al beneficiario se le paga el monto en dólares **convertido a bolívares a la tasa del día del pago**, no en divisa. La factura guarda USD, tasa y Bs.
+- Nota de seguridad: hoy `admin_settings` permite a cualquier usuario con sesión leer los datos de pago (`settings_select ... using (true)`). Se corrige en la parte 2, entregando los datos de pago por una función que respeta la ventana de 3 días.
+
+---
+
+*Última actualización: parte 1 (países) entregada; v0.3.4 del front sin cambios.*
