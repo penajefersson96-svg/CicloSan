@@ -1,4 +1,4 @@
-# CicloSan · Informe de auditoría de seguridad (revisión 1)
+# CicloSan · Informe de auditoría de seguridad (revisión 1, actualizada tras verificar el parche 1.4)
 
 **Alcance de esta revisión:** código real del repositorio (`CicloSan-main`): `supabase/schema.sql`, parches 1.1 a 1.3, `js/`, `admin/`, `promotor/`, `_headers`.
 **Método:** lectura del código y búsquedas dirigidas. No se ejecutó nada contra tu Supabase ni se tocaron datos.
@@ -13,16 +13,16 @@ Las sospechas que revisé y **resultaron falsas** también se listan, para no co
 
 | # | Nivel | Problema | Estado |
 |---|-------|----------|--------|
-| A1 | ALTO (latente; sube a CRÍTICO al conectar el admin) | XSS almacenado: no existe función de escape y los datos de usuarios entran crudos a `innerHTML` | Se corrige al conectar cada módulo (helper `esc()` abajo) + parche 1.4 como 2.ª barrera |
+| A1 | ALTO (latente; sube a CRÍTICO al conectar el admin) | XSS almacenado: no existe función de escape y los datos de usuarios entran crudos a `innerHTML` | 2.ª barrera aplicada (parche 1.4); falta escapar al mostrar, al conectar cada módulo (helper `esc()` abajo) |
 | A2 | MEDIO | Usuario y clave del admin en `admin/js/admin-config.js`, publicados en el sitio | Retirar al conectar el admin (parte 5) |
 | A3 | MEDIO | Cualquier usuario con sesión puede leer los datos de pago del admin | Se corrige en la parte 2 |
-| A4 | MEDIO | `eliminar_usuario` borra membresías de sanes activos y, por cascada, el historial de pagos | **Parche 1.4** |
-| A5 | BAJO | Sin validación de caracteres en nombre, apellido y datos del pago (raíz de A1) | **Parche 1.4** |
+| A4 | MEDIO | `eliminar_usuario` borra membresías de sanes activos y, por cascada, el historial de pagos | ✅ Corregido y verificado (parche 1.4) |
+| A5 | BAJO | Sin validación de caracteres en nombre, apellido y datos del pago (raíz de A1) | ✅ Corregido y verificado (parche 1.4) |
 | A6 | BAJO | `registro_disponible` (público) revela si un correo/teléfono/cédula existe y si una cédula está en lista negra | Decisión del dueño |
-| A7 | BAJO | `solicitar_retiro` no comprueba que la cuenta esté activa | **Parche 1.4** |
+| A7 | BAJO | `solicitar_retiro` no comprueba que la cuenta esté activa | ✅ Corregido y verificado (parche 1.4) |
 | A8 | BAJO | Sin Content-Security-Policy ni HSTS en `_headers` | Versión final |
-| A9 | BAJO | `reportar_pago` acepta una fecha futura | **Parche 1.4** |
-| A10 | BAJO | Si alguien sale de un San lleno antes de activarse, ya existe su copia y quedan dos sanes abiertos iguales | Se resuelve al implementar "salir de un San" |
+| A9 | BAJO | `reportar_pago` acepta una fecha futura | ✅ Corregido y verificado (parche 1.4) |
+| A10 | BAJO | Si alguien sale de un San lleno antes de activarse, ya existe su copia y quedan dos sanes abiertos iguales | Parche 1.5 entregado (pendiente de ejecutar) |
 
 ---
 
@@ -81,7 +81,7 @@ Un promotor bloqueado conserva un token válido hasta que expire (normalmente 1 
 **Parche 1.4:** `reportar_pago` rechaza fechas posteriores a mañana (margen por zona horaria).
 
 ## A10 · Dos sanes abiertos iguales (BAJO)
-`unirse_san` crea la copia cuando el San se llena. Si luego alguien se elimina del original (antes de activarse), queda de nuevo con cupo y existe también la copia. Es de integridad, no de seguridad. Se resuelve al diseñar "salir de un San" (necesito una decisión tuya, ver el chat).
+`unirse_san` crea la copia cuando el San se llena. Si luego alguien se elimina del original (antes de activarse), queda de nuevo con cupo y existe también la copia. Es de integridad, no de seguridad. **Resuelto en el parche 1.5:** el dueño decidió que se puede salir mientras el San no esté activo; al salir de un San lleno se elimina su copia vacía, y la copia automática solo se crea si no existe ya otro San igual con cupo.
 
 ---
 

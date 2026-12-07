@@ -296,12 +296,15 @@ Empaquetar la misma web como TWA (Trusted Web Activity) o Capacitor. El README y
 |-------|-------------|--------|
 | 0 | Esquema base (`schema.sql`) + parches 1.1 y 1.2; auth conectada; Cloudflare Pages + correos | Hecho |
 | 1 | **Países:** tabla `paises`, `pais_codigo` en perfiles y sanes, candado de país al unirse, datos de pago por país, admins por país (`supabase/patch_1_3.sql`) | **Hecho y verificado** (8/8 filas correctas). `pais_pagos` de Venezuela quedó vacía porque `admin_settings` nunca se había llenado: configurar el Pago Móvil cuando se conecte el admin |
-| 1.5 | **Auditoría de seguridad** (`AUDITORIA_SEGURIDAD.md`) + `supabase/patch_1_4_seguridad.sql` (texto seguro, fecha de pago, eliminar usuario sin borrar historial, retiros solo de cuentas activas) | Entregado; pendiente de ejecutar y verificar |
-| 2 | **Tasa BCV automática + sanes en USD + ventana de datos de pago** (monto y datos juntos 3 días antes, recalculado a diario) | Siguiente |
+| 1.5 | **Auditoría de seguridad** (`AUDITORIA_SEGURIDAD.md`) + `supabase/patch_1_4_seguridad.sql` (texto seguro, fecha de pago, eliminar usuario sin borrar historial, retiros solo de cuentas activas) | **Hecho y verificado** (8/8 filas correctas) |
+| 1.6 | **Salir de un San y eliminar un San:** `salir_san`, `eliminar_san`, sin copias automáticas duplicadas (`supabase/patch_1_5_salir_san.sql`) | **Hecho y verificado** (7/7 filas correctas) |
+| 2a | **Tasa BCV automática:** tabla `tasas`, `tasa_del_dia()`, `tasa_actual()`, carga manual del admin, consulta horaria a la API desde la propia base de datos con `pg_cron` + `pg_net` (`supabase/patch_1_6_tasas.sql` y `patch_1_6b_tasa_automatica.sql`) | Entregado; pendiente de ejecutar y verificar |
+| 2b | **Sanes en USD + ventana de datos de pago:** `sanes.moneda`, cuota en USD convertida a Bs con la tasa del día, monto y datos juntos 3 días antes, cierre de la fuga de `admin_settings`, pago de turno en Bs a la tasa del día | Siguiente |
 | 3 | Conectar `app.js` (listar sanes por país/moneda, unirse) a Supabase | Pendiente |
 | 4 | Conectar `pagos.js` y `perfil.js` (incluye **foto de perfil**, Supabase Storage) | Pendiente |
 | 5 | Conectar admin (con selector de país) y promotor; quitar credenciales del código | Pendiente |
-| 6 | Bancos, tipos de documento, estados/ciudades y zona horaria por país | Pendiente |
+| 6 | **Notificaciones** tipo app (campana, sonido, push), ver §22 | Pendiente |
+| 6.5 | Bancos, tipos de documento, estados/ciudades y zona horaria por país | Pendiente |
 | 7 | Versión de tienda: quitar landing, dominio propio, Play Store | Futuro (ver §17) |
 | 8 | Verificación de identidad (foto + rostro) y pasarela de pago | Futuro (ver §17) |
 
@@ -351,7 +354,10 @@ Al ejecutar un parche SQL: pegar completo en Supabase → SQL Editor → Run; el
 ## 19. Sanes en dólares y tasa BCV (decisiones del dueño; se implementa en la parte 2)
 
 - Mismas reglas que el San en bolívares (cupos 5/10, comisión 15% / 13%, mora 5% diario desde el 2.º día), calculadas **en dólares** (`sanes.moneda = 'USD'`).
-- **Tasa:** API `https://ve.dolarapi.com/v1/dolares/oficial`, campo `promedio` (es la misma que ya usa el proyecto Doriteque, que la consulta desde el navegador). En CicloSan la tasa **no** se consulta desde el celular: se actualiza **sola en el servidor**, se guarda en una tabla `tasas` con fecha y fuente, y si la API falla se conserva la última tasa y el admin puede cargarla a mano.
+- **Tasa:** API `https://ve.dolarapi.com/v1/dolares/oficial` (la misma que usa el proyecto Doriteque desde el navegador). Respuesta verificada el 6-dic-2026: `{"moneda":"USD","fuente":"oficial","nombre":"Dólar","compra":null,"venta":null,"promedio":935.4819,"fechaActualizacion":"2026-12-04T00:00:00-04:00"}`. Se usa `promedio` y la **fecha de `fechaActualizacion`** como día desde el que rige la tasa (fines de semana y feriados rige la última publicada).
+- **Actualización automática (parte 2a):** la propia base de datos de Supabase consulta la API **cada hora** (`pg_cron` + `pg_net`; el celular del usuario nunca la consulta) y guarda la tasa en `tasas`. Se rechaza y se avisa al admin si la API da error, una fecha absurda o un cambio de más de 25% respecto a la tasa anterior; también se avisa (máx. 1 vez al día) si pasan 36 horas sin tasa nueva. El admin puede cargarla a mano (`cargar_tasa_manual`; la manual gana a la automática del mismo día).
+- **Requisito del plan gratuito:** `pg_cron` y `pg_net` se activan en Supabase → Database → Extensions; si el plan no las ofreciera, plan B: un cron gratuito externo (Cloudflare Worker con Cron Trigger o GitHub Actions) que llame a una función de Supabase.
+- La tabla `tasas` es dólar → bolívar; para otro país se agregará una columna de par de monedas.
 - **Se paga en bolívares a la tasa del día del pago.** El servidor calcula el monto en Bs; el usuario no lo decide. Cada pago guarda monto USD, tasa usada y monto Bs.
 - **Visibilidad:** en el San en Bs el monto está siempre visible. En el San en USD el **monto y los datos de pago se revelan juntos 3 días antes de la fecha de pago**, y el monto se recalcula cada día (tasa + mora) hasta que paguen; así cada cuota.
 - **Turno cobrado:** al beneficiario se le paga el monto en dólares **convertido a bolívares a la tasa del día del pago**, no en divisa. La factura guarda USD, tasa y Bs.
@@ -362,8 +368,10 @@ Al ejecutar un parche SQL: pegar completo en Supabase → SQL Editor → Run; el
 ## 20. Reglas de producto adicionales
 
 - **Código de promotor:** al registrarse, el participante puede escribirlo en la casilla que ya trae la app. Esto es lo que funcionará en la versión de Play Store, donde ya no hay landing ni se entra con `?ref=`. El servidor valida el código (`referido_codigo` en `handle_new_user`); un código inexistente simplemente no vincula promotor.
-- **Nadie sale de un San activo.** Hoy no existe forma de salir (no hay función ni permiso de borrado para el participante). Si el admin elimina a un usuario que está en un San activo o terminado, la membresía y el historial de pagos **se conservan** (parche 1.4); solo se libera el cupo en sanes todavía abiertos.
-- **Pendiente de decidir:** si un participante puede salirse mientras el San aún está `abierto` (sin activarse) y cómo manejar la copia automática del San lleno (ver A10 del informe).
+- **Salir de un San (decidido por el dueño):** un participante puede retirarse mientras el San **no esté activo**: mientras se llena, y también si ya se llenó pero el admin aún no lo activa. En esa etapa no hay pagos, así que no hay consecuencias de dinero. Cuando el admin **activa** el San, **nadie puede salir** (`salir_san` lanza `SAN_YA_ACTIVO`). Su turno queda libre y se reasigna al azar al siguiente que entre.
+- **Admin elimina un San (decidido por el dueño):** si el San está abierto, los participantes quedan **libres** para elegir otro y reciben una notificación (`eliminar_san`). Un San **activo o terminado no se puede eliminar** (decisión de diseño para no destruir el historial de pagos; confirmar con el dueño si quiere otro comportamiento). Ya no se borran sanes con DELETE directo.
+- **Admin elimina a un usuario:** en sanes abiertos se libera su cupo; en sanes activos o terminados se conserva su turno y su historial de pagos (parche 1.4).
+- **Copia automática del San lleno:** solo se crea si no existe ya otro San igual con cupo; si alguien sale de un San lleno y la copia sigue vacía, la copia se elimina (cierra el hallazgo A10).
 
 ---
 
@@ -377,4 +385,25 @@ Al ejecutar un parche SQL: pegar completo en Supabase → SQL Editor → Run; el
 
 ---
 
-*Última actualización: parte 1 verificada; parte 1.5 (auditoría + parche 1.4) entregada; v0.3.4 del front sin cambios.*
+## 22. Notificaciones (parte 6; el dueño las quiere "como las da una app normal")
+
+**Qué se va a construir:**
+1. **Centro de notificaciones dentro de la app:** campana con contador, lista (usa la tabla `notificaciones` que ya existe) y actualización en vivo con Supabase Realtime.
+2. **Sonido bonito** (un "ding" corto de dos notas, que se genera como archivo propio) al llegar una notificación con la app abierta, con opción de silenciarlo.
+3. **Notificaciones push** aunque la app esté cerrada (Web Push con claves VAPID, tabla `push_subscriptions`, envío desde una Edge Function de Supabase y recordatorios programados con `pg_cron`).
+
+**Limitaciones reales que hay que conocer:**
+- El **sonido personalizado solo suena con la app abierta**. En una notificación push de una PWA o de la app de Play Store basada en la web, el sonido lo decide el sistema (el tono de notificación del teléfono); la web no puede imponer el suyo. Un sonido propio con la app cerrada exige app nativa (Capacitor + Firebase Cloud Messaging con canal de notificación): se decide al llegar a Play Store.
+- En iPhone las push web solo funcionan con la app instalada en la pantalla de inicio.
+- El navegador exige que el usuario toque algo antes de reproducir sonido y que dé permiso para las notificaciones: la app debe pedirlo en un buen momento (no al abrir).
+
+**Eventos previstos (se confirman antes de construir):**
+- Participante: San lleno/activado (con turno y fecha), datos de pago habilitados (3 días antes), cuota por vencer / vence hoy, empezó la mora, pago aprobado o rechazado, te toca el turno, cobro de turno pagado (factura), San cancelado, y en sanes en USD el monto actualizado del día.
+- Admin: pago reportado, retiro solicitado, San listo para activar, falla de la tasa BCV.
+- Promotor: nuevo referido, comisión acreditada, retiro pagado.
+
+**Cómo se avanza:** desde ahora cada función SQL nueva que produzca un evento ya **deja la fila en `notificaciones`** (como hace `eliminar_san`); la entrega (campana, sonido, push) se arma en la parte 6.
+
+---
+
+*Última actualización: partes 1, 1.5 y 1.6 verificadas; parte 2a (tasa BCV automática, parches 1.6 y 1.6b) entregada; v0.3.4 del front sin cambios.*
