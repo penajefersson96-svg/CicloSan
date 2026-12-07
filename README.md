@@ -295,7 +295,8 @@ Empaquetar la misma web como TWA (Trusted Web Activity) o Capacitor. El README y
 | Parte | Qué incluye | Estado |
 |-------|-------------|--------|
 | 0 | Esquema base (`schema.sql`) + parches 1.1 y 1.2; auth conectada; Cloudflare Pages + correos | Hecho |
-| 1 | **Países:** tabla `paises`, `pais_codigo` en perfiles y sanes, candado de país al unirse, datos de pago por país, admins por país (`supabase/patch_1_3.sql`) | SQL entregado; falta que el dueño lo ejecute y confirme el resultado de la consulta de verificación |
+| 1 | **Países:** tabla `paises`, `pais_codigo` en perfiles y sanes, candado de país al unirse, datos de pago por país, admins por país (`supabase/patch_1_3.sql`) | **Hecho y verificado** (8/8 filas correctas). `pais_pagos` de Venezuela quedó vacía porque `admin_settings` nunca se había llenado: configurar el Pago Móvil cuando se conecte el admin |
+| 1.5 | **Auditoría de seguridad** (`AUDITORIA_SEGURIDAD.md`) + `supabase/patch_1_4_seguridad.sql` (texto seguro, fecha de pago, eliminar usuario sin borrar historial, retiros solo de cuentas activas) | Entregado; pendiente de ejecutar y verificar |
 | 2 | **Tasa BCV automática + sanes en USD + ventana de datos de pago** (monto y datos juntos 3 días antes, recalculado a diario) | Siguiente |
 | 3 | Conectar `app.js` (listar sanes por país/moneda, unirse) a Supabase | Pendiente |
 | 4 | Conectar `pagos.js` y `perfil.js` (incluye **foto de perfil**, Supabase Storage) | Pendiente |
@@ -358,4 +359,22 @@ Al ejecutar un parche SQL: pegar completo en Supabase → SQL Editor → Run; el
 
 ---
 
-*Última actualización: parte 1 (países) entregada; v0.3.4 del front sin cambios.*
+## 20. Reglas de producto adicionales
+
+- **Código de promotor:** al registrarse, el participante puede escribirlo en la casilla que ya trae la app. Esto es lo que funcionará en la versión de Play Store, donde ya no hay landing ni se entra con `?ref=`. El servidor valida el código (`referido_codigo` en `handle_new_user`); un código inexistente simplemente no vincula promotor.
+- **Nadie sale de un San activo.** Hoy no existe forma de salir (no hay función ni permiso de borrado para el participante). Si el admin elimina a un usuario que está en un San activo o terminado, la membresía y el historial de pagos **se conservan** (parche 1.4); solo se libera el cupo en sanes todavía abiertos.
+- **Pendiente de decidir:** si un participante puede salirse mientras el San aún está `abierto` (sin activarse) y cómo manejar la copia automática del San lleno (ver A10 del informe).
+
+---
+
+## 21. Seguridad
+
+- Informe completo y estado de cada hallazgo: `AUDITORIA_SEGURIDAD.md` (revisión 1). Complementa `SECURITY.md`.
+- **Regla de código:** todo dato que venga de la base de datos o de un usuario y se inserte en HTML debe pasar por `esc()` (helper en el informe, A1). No usar `innerHTML` con texto de usuarios sin escapar, ni pasar texto de usuarios dentro de atributos `onclick`.
+- **Regla de base de datos:** funciones nuevas siempre con `security definer set search_path = ''`, revocar `EXECUTE` a todos y conceder solo a quien corresponde; tablas nuevas con RLS activado y permisos cerrados.
+- Nunca poner claves `secret` ni `service_role` en el código del front.
+- Antes de conectar el admin y el promotor (partes 5): aplicar `esc()` en todas sus plantillas y eliminar `admin/js/admin-config.js`.
+
+---
+
+*Última actualización: parte 1 verificada; parte 1.5 (auditoría + parche 1.4) entregada; v0.3.4 del front sin cambios.*
