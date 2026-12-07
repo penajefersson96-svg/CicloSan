@@ -280,3 +280,4 @@ Empaquetar la misma web como TWA (Trusted Web Activity) o Capacitor. El README y
 - `supabase/schema.sql`: tablas, RLS, funciones (mora, comisión, retiros). Se ejecuta en SQL Editor.
 - Probado localmente (Postgres): roles protegidos, aislamiento entre usuarios, mora 5%/día, comisión de promotor, retiros.
 - Pendiente: conectar el código (auth, sanes, pagos, admin, promotor) a Supabase.
+- versión 0.3.2
