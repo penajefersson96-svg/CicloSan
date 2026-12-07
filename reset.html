@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es-VE">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nueva clave — CicloSan</title>
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="stylesheet" href="/css/legal.css" />
+  <style>
+    .rbox{max-width:420px;margin:12vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:1.1rem;padding:1.5rem}
+    .rbox h1{font-size:1.3rem;margin:.5rem 0 .25rem}
+    .rbox p{color:var(--mut);font-size:.9rem;margin:0 0 1rem}
+    .rbox label{display:block;font-size:.85rem;color:var(--mut);margin:.75rem 0 .3rem}
+    .rbox input{width:100%;padding:.8rem 1rem;border-radius:.75rem;border:1px solid var(--line);background:#020617;color:var(--txt);font:inherit}
+    .rbox button{width:100%;margin-top:1.25rem;padding:.9rem;border:0;border-radius:.75rem;background:#0284c7;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+    .rbox button:disabled{opacity:.5}
+    #msg{margin-top:1rem;font-size:.9rem;min-height:1.2rem}
+    .err{color:#f87171}.ok{color:#34d399}
+  </style>
+</head>
+<body>
+  <main class="legal">
+    <div class="rbox">
+      <img src="/icons/icon-192.png" alt="CicloSan" width="48" height="48" style="border-radius:12px" />
+      <h1>Crea tu nueva clave</h1>
+      <p id="sub">Verificando tu enlace…</p>
+      <form id="form" hidden>
+        <label for="p1">Nueva clave</label>
+        <input type="password" id="p1" autocomplete="new-password" required />
+        <label for="p2">Repite la nueva clave</label>
+        <input type="password" id="p2" autocomplete="new-password" required />
+        <button type="submit" id="btn">Guardar clave</button>
+      </form>
+      <div id="msg"></div>
+      <p style="margin-top:1rem"><a href="/index.html" style="color:#38bdf8">← Volver al inicio</a></p>
+    </div>
+  </main>
+  <script type="module" src="/js/reset.js"></script>
+</body>
+</html>

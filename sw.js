@@ -1,4 +1,4 @@
-const CACHE = 'ciclosan-v0.2.3';
+const CACHE = 'ciclosan-v0.3.1';
 const ASSETS = [
   '/',
   '/index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   '/pagos.html',
   '/perfil.html',
   '/terminos.html',
+  '/reset.html',
   '/privacidad.html',
   '/css/styles.css',
   '/css/legal.css',
@@ -15,6 +16,7 @@ const ASSETS = [
   '/js/pagos.js',
   '/js/perfil.js',
   '/js/pwa.js',
+  '/js/reset.js',
   '/js/navigation.js',
   '/js/config.js',
   '/js/supabase-client.js',

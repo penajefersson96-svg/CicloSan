@@ -2,7 +2,7 @@
 // CicloSan - Página de Perfil (completo)
 // ========================================
 
-import { getCurrentSession } from './auth.js';
+import { getCurrentSession, logout, refreshProfile, sendRecovery, changePassword, updateEmail, saveDireccion, saveBancarios, saveTelefono } from './auth.js';
 
 const userNameEl = document.getElementById('user-name');
 const userAvatarEl = document.getElementById('user-avatar');
@@ -32,18 +32,21 @@ async function init() {
   mostrarSeccion('datos');
 }
 
-btnLogout?.addEventListener('click', () => {
-  localStorage.removeItem('ciclosan_current_user');
+btnLogout?.addEventListener('click', async () => {
+  await logout();
   window.location.href = '/index.html';
 });
 
 // ========== Cambiar sección ==========
-window.mostrarSeccion = function(seccion) {
+window.mostrarSeccion = async function(seccion) {
   document.querySelectorAll('.perfil-menu-item').forEach(btn => btn.classList.remove('active'));
   document.querySelectorAll('.perfil-seccion').forEach(sec => sec.classList.remove('active'));
 
   document.querySelector(`[data-section="${seccion}"]`)?.classList.add('active');
   document.getElementById(`seccion-${seccion}`)?.classList.add('active');
+
+  // Traer siempre lo último de Supabase (por ejemplo, permisos que liberó el admin)
+  try { const fresh = await refreshProfile(); if (fresh) currentUser = fresh; } catch (e) {}
 
   if (seccion === 'datos') renderDatos();
   if (seccion === 'direccion') renderDireccion();
@@ -56,15 +59,6 @@ function renderDatos() {
   const container = document.getElementById('seccion-datos');
   if (!container || !currentUser) return;
 
-  // Siempre refrescar permisos y datos desde storage (admin puede haber liberado campos)
-  try {
-    const users = getUsers();
-    const fresh = users.find(u => u.id === currentUser.id);
-    if (fresh) {
-      currentUser = fresh;
-      localStorage.setItem('ciclosan_current_user', JSON.stringify(currentUser));
-    }
-  } catch (e) {}
 
   const inicial = (currentUser.nombre || 'U').charAt(0).toUpperCase();
 
@@ -276,20 +270,18 @@ window.compartirMiFacturaImg = async function() {
   if (typeof mostrarExito === 'function') mostrarExito('Imagen descargada');
 };
 
-window.guardarCorreo = function() {
-  const nuevoCorreo = document.getElementById('input-correo').value.trim();
-
-  const users = getUsers();
-  const index = users.findIndex(u => u.id === currentUser.id);
-  if (index !== -1) {
-    users[index].email = nuevoCorreo;
-    saveUsers(users);
+window.guardarCorreo = async function() {
+  const nuevoCorreo = document.getElementById('input-correo').value.trim().toLowerCase();
+  if (nuevoCorreo === String(currentUser.email || '').toLowerCase()) {
+    mostrarAviso('Ese ya es tu correo actual');
+    return;
   }
-
-  currentUser.email = nuevoCorreo;
-  localStorage.setItem('ciclosan_current_user', JSON.stringify(currentUser));
-
-  mostrarExito('Correo guardado correctamente');
+  try {
+    await updateEmail(nuevoCorreo);
+    mostrarExito('Te enviamos un enlace de confirmación. Tu correo cambiará cuando lo confirmes.');
+  } catch (e) {
+    mostrarAviso(e.message);
+  }
 };
 
 // ========== DIRECCIÓN ==========
@@ -405,7 +397,7 @@ function renderDireccion() {
   renderEstados();
 }
 
-window.guardarDireccion = function() {
+window.guardarDireccion = async function() {
   const dir = currentUser.direccion || {};
   const permisos = currentUser.permisosEdicion || {};
   if (dir.guardada && !permisos.direccion) {
@@ -421,34 +413,14 @@ window.guardarDireccion = function() {
     return;
   }
 
-  const direccion = {
-    estado,
-    municipio,
-    detalle,
-    guardada: true,
-    fecha: new Date().toISOString()
-  };
-
-  const users = getUsers();
-  const index = users.findIndex(u => u.id === currentUser.id);
-  if (index !== -1) {
-    users[index].direccion = direccion;
-    saveUsers(users);
+  try {
+    await saveDireccion({ estado, municipio, detalle });
+    currentUser = (await refreshProfile()) || currentUser;
+    renderDireccion();
+    mostrarExito('Dirección guardada correctamente');
+  } catch (e) {
+    mostrarAviso(e.message);
   }
-
-  currentUser.direccion = direccion;
-  // consumir permiso de una vez
-  if (currentUser.permisosEdicion) currentUser.permisosEdicion.direccion = false;
-  localStorage.setItem('ciclosan_current_user', JSON.stringify(currentUser));
-  const users2 = getUsers();
-  const ix = users2.findIndex(u => u.id === currentUser.id);
-  if (ix !== -1) {
-    users2[ix].permisosEdicion = currentUser.permisosEdicion || {};
-    saveUsers(users2);
-  }
-
-  renderDireccion();
-  mostrarExito('Dirección guardada correctamente');
 };
 
 // ========== DATOS BANCARIOS ==========
@@ -556,7 +528,7 @@ function renderBancarios() {
   renderBancosPerfil();
 }
 
-window.guardarDatosBancarios = function() {
+window.guardarDatosBancarios = async function() {
   const bancarios = currentUser.datosBancarios || {};
   const permisos = currentUser.permisosEdicion || {};
   if (bancarios.banco && !permisos.banco) {
@@ -577,24 +549,14 @@ window.guardarDatosBancarios = function() {
     return;
   }
 
-  const datosBancarios = {
-    telefono: prefijo + telefono,
-    banco,
-    cuenta,
-    actualizado: new Date().toISOString()
-  };
-
-  const users = getUsers();
-  const index = users.findIndex(u => u.id === currentUser.id);
-  if (index !== -1) {
-    users[index].datosBancarios = datosBancarios;
-    saveUsers(users);
+  try {
+    await saveBancarios({ telefono: prefijo + telefono, banco, cuenta });
+    currentUser = (await refreshProfile()) || currentUser;
+    renderBancarios();
+    mostrarExito('Datos bancarios guardados');
+  } catch (e) {
+    mostrarAviso(e.message);
   }
-
-  currentUser.datosBancarios = datosBancarios;
-  localStorage.setItem('ciclosan_current_user', JSON.stringify(currentUser));
-
-  mostrarExito('Datos bancarios guardados');
 };
 
 // ========== Utilidades ==========
@@ -862,17 +824,13 @@ window.togglePasswordInput = function(inputId, btn) {
   }
 };
 
-window.cambiarClave = function() {
+window.cambiarClave = async function() {
   const actual = document.getElementById('clave-actual').value;
   const nueva = document.getElementById('clave-nueva').value;
   const nueva2 = document.getElementById('clave-nueva2').value;
 
   if (!actual || !nueva || !nueva2) {
     mostrarAviso('Completa todos los campos');
-    return;
-  }
-  if (actual !== currentUser.password) {
-    mostrarAviso('La clave actual es incorrecta');
     return;
   }
   if (!esClaveSegura(nueva)) {
@@ -884,59 +842,48 @@ window.cambiarClave = function() {
     return;
   }
 
-  const users = getUsers();
-  const index = users.findIndex(u => u.id === currentUser.id);
-  if (index !== -1) {
-    users[index].password = nueva;
-    saveUsers(users);
+  try {
+    await changePassword(actual, nueva);
+    mostrarExito('Clave actualizada correctamente');
+    renderClave();
+  } catch (e) {
+    mostrarAviso(e.message);
   }
-  currentUser.password = nueva;
-  localStorage.setItem('ciclosan_current_user', JSON.stringify(currentUser));
-  mostrarExito('Clave actualizada correctamente');
-  renderClave();
 };
 
-window.recuperarClaveDesdePerfil = function() {
+window.recuperarClaveDesdePerfil = async function() {
   if (!currentUser.email) {
-    mostrarAviso('Primero registra un correo en Mis Datos para poder recuperar tu clave.');
+    mostrarAviso('No tienes un correo registrado.');
     return;
   }
-  mostrarExito('Se enviará un enlace a: ' + currentUser.email + '. (Se activará completamente con Supabase)');
+  try {
+    await sendRecovery(currentUser.email);
+    mostrarExito('Te enviamos un enlace a: ' + currentUser.email);
+  } catch (e) {
+    mostrarAviso(e.message);
+  }
 };
 
 
-window.guardarTelefonoPermiso = function() {
+window.guardarTelefonoPermiso = async function() {
+  const permisos = currentUser.permisosEdicion || {};
+  if (!permisos.telefono) {
+    mostrarAviso('No tienes permiso para cambiar el teléfono');
+    return;
+  }
+  const prefijo = document.getElementById('edit-prefijo')?.value;
+  const num = (document.getElementById('edit-telefono')?.value || '').trim();
+  if (!prefijo || !/^\d{7}$/.test(num)) {
+    mostrarAviso('El teléfono debe tener exactamente 7 dígitos (11 en total con el prefijo)');
+    return;
+  }
   try {
-    const users = getUsers();
-    const fresh = users.find(u => u.id === currentUser.id) || currentUser;
-    const permisos = (fresh.permisosEdicion || currentUser.permisosEdicion || {});
-    if (!permisos.telefono) {
-      mostrarAviso('No tienes permiso para cambiar el teléfono');
-      return;
-    }
-    const prefijo = document.getElementById('edit-prefijo')?.value;
-    const num = (document.getElementById('edit-telefono')?.value || '').trim();
-    if (!prefijo || num.length !== 7 || !/^\d{7}$/.test(num)) {
-      mostrarAviso('El teléfono debe tener exactamente 7 dígitos (11 en total con el prefijo)');
-      return;
-    }
-    const telefono = prefijo + num;
-    const index = users.findIndex(u => u.id === currentUser.id);
-    if (index === -1) {
-      mostrarAviso('No se encontró el usuario');
-      return;
-    }
-    users[index].telefono = telefono;
-    users[index].permisosEdicion = users[index].permisosEdicion || {};
-    users[index].permisosEdicion.telefono = false;
-    saveUsers(users);
-    currentUser = users[index];
-    localStorage.setItem('ciclosan_current_user', JSON.stringify(currentUser));
+    await saveTelefono(prefijo + num);
+    currentUser = (await refreshProfile()) || currentUser;
     mostrarExito('Teléfono actualizado correctamente');
     renderDatos();
   } catch (e) {
-    console.error(e);
-    mostrarAviso('Error al guardar el teléfono');
+    mostrarAviso(/duplicate|unique/i.test(e.message) ? 'Ese teléfono ya está registrado' : e.message);
   }
 };
 

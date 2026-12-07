@@ -54,7 +54,7 @@ function parseBolivaresInput(formatted) {
 // CicloSan - Página de Pagos
 // ========================================
 
-import { getCurrentSession } from './auth.js';
+import { getCurrentSession, logout } from './auth.js';
 
 const userNameEl = document.getElementById('user-name');
 const userAvatarEl = document.getElementById('user-avatar');
@@ -94,8 +94,8 @@ async function init() {
   renderPagos(user.id);
 }
 
-btnLogout?.addEventListener('click', () => {
-  localStorage.removeItem('ciclosan_current_user');
+btnLogout?.addEventListener('click', async () => {
+  await logout();
   window.location.href = '/index.html';
 });
 

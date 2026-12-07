@@ -44,7 +44,7 @@ document.getElementById('tab-register')?.addEventListener('click', () => setTime
 // CicloSan - Página de inicio (login / registro)
 // ========================================
 
-import { login, register, getCurrentSession } from './auth.js';
+import { login, register, getCurrentSession, sendRecovery } from './auth.js';
 
 const modal = document.getElementById('auth-modal');
 const backdrop = document.getElementById('auth-backdrop');
@@ -126,6 +126,7 @@ document.getElementById('hero-register')?.addEventListener('click', () => showMo
   if (!seg) return;
   const MONTO = 100000;
   const fmt = (n) => 'Bs ' + Math.round(n).toLocaleString('es-VE');
+  
   function pintar(n) {
     document.getElementById('ex-cuota').textContent = fmt(MONTO / n);
     document.getElementById('ex-semanas').textContent = n + ' semanas';
@@ -162,10 +163,10 @@ formLogin?.addEventListener('submit', async (e) => {
 // REGISTRO
 formRegister?.addEventListener('submit', async (e) => {
   e.preventDefault();
-
+  
   let cedula = document.getElementById('reg-cedula').value.trim().toUpperCase();
   if (/^\d+$/.test(cedula)) cedula = 'V' + cedula;
-
+  
   const emailReg = document.getElementById('reg-email').value.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailReg)) {
     showToast('Escribe un correo válido. Es obligatorio', true);
@@ -175,19 +176,19 @@ formRegister?.addEventListener('submit', async (e) => {
     showToast('Debes aceptar los Términos y la Política de Privacidad', true);
     return;
   }
-
+  
   const prefijo = document.getElementById('reg-prefijo').value;
   const telefonoNum = document.getElementById('reg-telefono').value.trim();
-
+  
   if (telefonoNum.length !== 7) {
     showToast('El teléfono debe tener exactamente 7 dígitos (11 en total con el prefijo)', true);
     return;
   }
-
+  
   const telefono = prefijo + telefonoNum;
   const password = document.getElementById('reg-password').value;
   const password2 = document.getElementById('reg-password2').value;
-
+  
   if (!esClaveSegura(password)) {
     showToast('La clave debe tener mínimo 8 caracteres, una mayúscula, una minúscula y un número', true);
     return;
@@ -196,7 +197,7 @@ formRegister?.addEventListener('submit', async (e) => {
     showToast('Las contraseñas no coinciden', true);
     return;
   }
-
+  
   const data = {
     nombre: document.getElementById('reg-nombre').value.trim(),
     apellido: document.getElementById('reg-apellido').value.trim(),
@@ -207,16 +208,21 @@ formRegister?.addEventListener('submit', async (e) => {
     pais: document.getElementById('reg-pais')?.value || 'Venezuela',
     aceptoTerminos: true,
     referredBy: (
-      (document.getElementById('reg-codigo-promo')?.value || '').trim().toUpperCase()
-      || (sessionStorage.getItem('ciclosan_ref') || '').trim().toUpperCase()
-      || null
+      (document.getElementById('reg-codigo-promo')?.value || '').trim().toUpperCase() ||
+      (sessionStorage.getItem('ciclosan_ref') || '').trim().toUpperCase() ||
+      null
     ) || null
   };
   try {
-    await register(data);
+    const r = await register(data);
     limpiarCodigoPromotorUI();
-    showToast('Cuenta creada. Ya puedes iniciar sesión.');
-    showModal('login');
+    if (r.necesitaConfirmar) {
+      showToast('Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.');
+      showModal('login');
+    } else {
+      showToast('¡Cuenta creada!');
+      setTimeout(() => { window.location.href = '/app.html'; }, 700);
+    }
   } catch (err) {
     showToast(err.message || 'Error al crear la cuenta', true);
   }
@@ -246,20 +252,19 @@ document.getElementById('btn-forgot')?.addEventListener('click', () => {
     </div>
   `;
   document.body.insertAdjacentHTML('beforeend', html);
-
-  document.getElementById('btn-enviar-recuperacion').onclick = () => {
+  
+  document.getElementById('btn-enviar-recuperacion').onclick = async () => {
     const email = document.getElementById('recuperar-email').value.trim().toLowerCase();
     if (!email) {
       showToast('Escribe tu correo', true);
       return;
     }
-    const users = JSON.parse(localStorage.getItem('ciclosan_users') || '[]');
-    const user = users.find(u => (u.email || '').toLowerCase() === email);
-    document.getElementById('modal-recuperar')?.remove();
-    if (!user) {
-      showToast('Si el correo está registrado, recibirás un enlace. (Se activará con Supabase)');
-    } else {
-      showToast(`Se enviará un enlace a ${email}. (Función completa con Supabase)`);
+    try {
+      await sendRecovery(email);
+      document.getElementById('modal-recuperar')?.remove();
+      showToast('Si el correo está registrado, te llegará un enlace para cambiar tu clave.');
+    } catch (err) {
+      showToast(err.message || 'No se pudo enviar el enlace', true);
     }
   };
 });
