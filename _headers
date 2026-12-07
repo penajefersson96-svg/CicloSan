@@ -1,0 +1,13 @@
+# Cloudflare Pages: cabeceras de seguridad y caché
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# El service worker nunca debe quedarse en caché, o las actualizaciones no llegan
+/sw.js
+  Cache-Control: no-cache
+
+/manifest.json
+  Cache-Control: no-cache
