@@ -1034,9 +1034,10 @@ body {
   animation: pageFadeIn 0.28s ease-out forwards;
 }
 
+/* Solo opacidad: un transform en <body> rompe los elementos position:fixed (ventanas/modales) */
 @keyframes pageFadeIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .app-main {
@@ -1044,8 +1045,8 @@ body {
 }
 
 @keyframes contentFadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 
