@@ -7,6 +7,14 @@
   <meta name="theme-color" content="#0f172a" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/admin.css" />
+  <style>html.admin-pendiente body { visibility: hidden; }</style>
+  <script>
+    // La página no se muestra hasta que Supabase confirme la sesión de administrador.
+    document.documentElement.classList.add('admin-pendiente');
+    setTimeout(function () {
+      if (document.documentElement.classList.contains('admin-pendiente')) location.replace('index.html');
+    }, 12000);
+  </script>
 </head>
 <body>
 
@@ -231,6 +239,7 @@
     </div>
   </div>
 
+  <script type="module" src="js/admin-session.js"></script>
   <script src="js/admin.js"></script>
   <script src="../js/navigation.js"></script>
 </body>

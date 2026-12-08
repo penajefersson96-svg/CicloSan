@@ -1,22 +1,14 @@
 // ========================================
-// Autenticación del Admin
+// Autenticación del Admin (Supabase)
 // ========================================
+// El acceso se concede SOLO si Supabase confirma la sesión y la función is_admin() devuelve
+// true (rol 'admin' activo en profiles). Esta pantalla no decide nada por sí sola: los permisos
+// reales los aplica el servidor (RLS y funciones) en cada operación.
 
-import { ADMIN_USER, ADMIN_PASSWORD } from './admin-config.js';
+import { supabase } from '../../js/supabase-client.js';
 
 const form = document.getElementById('admin-login-form');
-
-// MODO PRUEBA: mostrar credenciales. Quitar al lanzar.
-const MODO_PRUEBA = false;
-
-function getAdminConfig() {
-  const def = { usuario: ADMIN_USER, password: ADMIN_PASSWORD, email: '' };
-  try {
-    return { ...def, ...JSON.parse(localStorage.getItem('ciclosan_admin_config') || '{}') };
-  } catch (e) {
-    return def;
-  }
-}
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function modalDark(htmlInner) {
   const id = 'admin-modal-tmp';
@@ -31,11 +23,32 @@ function modalDark(htmlInner) {
   document.body.insertAdjacentHTML('beforeend', html);
 }
 
-if (MODO_PRUEBA) {
-  const hint = document.createElement('div');
-  hint.style.cssText = 'margin-top:1rem;padding:0.75rem;background:rgba(14,165,233,0.1);border:1px solid rgba(14,165,233,0.25);border-radius:0.75rem;font-size:0.8rem;color:#94a3b8;text-align:center;';
-  hint.innerHTML = `<strong style="color:#38bdf8;">Modo prueba</strong><br>Usuario: <b style="color:#e2e8f0">${ADMIN_USER}</b> · Clave: <b style="color:#e2e8f0">${ADMIN_PASSWORD}</b>`;
-  document.querySelector('.admin-login-card')?.appendChild(hint);
+function cerrarModal() {
+  document.getElementById('admin-modal-tmp')?.remove();
+}
+
+// Mensaje de una sola línea con botón "Entendido" (el texto se inserta como texto, nunca como HTML)
+function modalAviso(texto) {
+  modalDark(`
+    <p id="admin-aviso-txt" style="margin-bottom:1.25rem;text-align:center;"></p>
+    <button id="admin-aviso-ok" style="width:100%;background:#0284c7;color:white;border:none;border-radius:0.75rem;padding:0.85rem;font-weight:600;cursor:pointer;">Entendido</button>
+  `);
+  document.getElementById('admin-aviso-txt').textContent = texto;
+  document.getElementById('admin-aviso-ok').onclick = cerrarModal;
+}
+
+function mensajeLogin(error) {
+  const m = String(error?.message || '').toLowerCase();
+  if (m.includes('invalid login credentials')) return 'Correo o contraseña incorrectos';
+  if (m.includes('email not confirmed')) return 'Debes confirmar tu correo antes de entrar';
+  if (error?.status === 429 || m.includes('rate limit')) return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo';
+  return 'No se pudo iniciar sesión. Revisa tu conexión e inténtalo de nuevo';
+}
+
+// La verdad la tiene el servidor: is_admin() mira el rol en la base de datos
+async function esAdmin() {
+  const { data, error } = await supabase.rpc('is_admin');
+  return !error && data === true;
 }
 
 document.querySelectorAll('.toggle-password').forEach(btn => {
@@ -55,61 +68,68 @@ document.querySelectorAll('.toggle-password').forEach(btn => {
   });
 });
 
-form?.addEventListener('submit', (e) => {
+form?.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const user = document.getElementById('admin-user').value.trim();
+  const email = document.getElementById('admin-user').value.trim().toLowerCase();
   const password = document.getElementById('admin-password').value;
-  const cfg = getAdminConfig();
+  const btn = form.querySelector('button[type="submit"]');
+  const textoBtn = btn ? btn.textContent : '';
 
-  const okUser = user === cfg.usuario;
-  const okPass = password === cfg.password;
+  if (!EMAIL_RE.test(email)) {
+    modalAviso('Escribe el correo del administrador');
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = 'Entrando…'; }
 
-  if (okUser && okPass) {
-    sessionStorage.setItem('ciclosan_admin', 'true');
+  try {
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+
+    if (!(await esAdmin())) {
+      await supabase.auth.signOut();
+      modalAviso('Esta cuenta no tiene permisos de administrador');
+      return;
+    }
     window.location.href = 'dashboard.html';
-  } else {
-    modalDark(`
-      <p style="margin-bottom:1.25rem;text-align:center;">Usuario o contraseña incorrectos</p>
-      ${MODO_PRUEBA ? `<p style="font-size:0.8rem;color:#94a3b8;text-align:center;margin-bottom:1rem;">Prueba: ${ADMIN_USER} / ${ADMIN_PASSWORD}</p>` : ''}
-      <button onclick="document.getElementById('admin-modal-tmp').remove()" style="width:100%;background:#0284c7;color:white;border:none;border-radius:0.75rem;padding:0.85rem;font-weight:600;cursor:pointer;">Entendido</button>
-    `);
+  } catch (err) {
+    modalAviso(mensajeLogin(err));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = textoBtn; }
   }
 });
 
 document.getElementById('btn-admin-forgot')?.addEventListener('click', () => {
-  const cfg = getAdminConfig();
-
   modalDark(`
-    <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:0.75rem;text-align:center;">Recuperar acceso</h3>
-    <p style="color:#94a3b8;font-size:0.9rem;margin-bottom:1.25rem;text-align:center;">¿Qué deseas recuperar?</p>
-    <button id="btn-rec-clave" style="width:100%;background:#0284c7;color:white;border:none;border-radius:0.75rem;padding:0.85rem;font-weight:600;cursor:pointer;margin-bottom:0.6rem;">Recuperar clave</button>
-    <button id="btn-rec-user" style="width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:0.75rem;padding:0.85rem;font-weight:600;cursor:pointer;">Recuperar usuario</button>
+    <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:0.75rem;text-align:center;">Recuperar clave</h3>
+    <p style="color:#94a3b8;font-size:0.9rem;margin-bottom:1rem;text-align:center;">Escribe el correo del administrador y te enviaremos un enlace para crear una clave nueva.</p>
+    <input id="admin-rec-email" type="email" autocomplete="email" placeholder="Correo del administrador"
+      style="width:100%;box-sizing:border-box;background:#020617;color:#f1f5f9;border:1px solid #334155;border-radius:0.75rem;padding:0.85rem;margin-bottom:0.75rem;" />
+    <button id="btn-rec-enviar" style="width:100%;background:#0284c7;color:white;border:none;border-radius:0.75rem;padding:0.85rem;font-weight:600;cursor:pointer;margin-bottom:0.6rem;">Enviar enlace</button>
+    <button id="btn-rec-cancelar" style="width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:0.75rem;padding:0.85rem;font-weight:600;cursor:pointer;">Cancelar</button>
   `);
-
-  document.getElementById('btn-rec-clave').onclick = () => enviarRecuperacion('clave', cfg);
-  document.getElementById('btn-rec-user').onclick = () => enviarRecuperacion('usuario', cfg);
+  const input = document.getElementById('admin-rec-email');
+  input.value = document.getElementById('admin-user').value.trim();
+  document.getElementById('btn-rec-cancelar').onclick = cerrarModal;
+  document.getElementById('btn-rec-enviar').onclick = async () => {
+    const email = input.value.trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) { modalAviso('Escribe un correo válido'); return; }
+    // Es la misma página de cambio de clave que usan los participantes
+    const redirectTo = new URL('../reset.html', window.location.href).href;
+    let limite = false;
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+      limite = !!error && (error.status === 429 || /rate limit/i.test(error.message || ''));
+    } catch (_) { /* se muestra el mismo mensaje para no revelar si el correo existe */ }
+    modalAviso(limite
+      ? 'Ya se envió un enlace hace poco. Espera unos minutos antes de pedir otro.'
+      : 'Si el correo pertenece a una cuenta, te enviamos el enlace. Revisa también la carpeta de spam.');
+  };
 });
 
-function enviarRecuperacion(tipo, cfg) {
-  if (!cfg.email) {
-    modalDark(`
-      <p style="margin-bottom:1rem;text-align:center;">Aún no hay correo en Ajustes.</p>
-      <p style="font-size:0.85rem;color:#94a3b8;margin-bottom:1rem;text-align:center;">Entra al panel y configura tu correo una vez.</p>
-      ${MODO_PRUEBA ? `<p style="font-size:0.8rem;color:#38bdf8;text-align:center;margin-bottom:1rem;">Prueba: ${ADMIN_USER} / ${ADMIN_PASSWORD}</p>` : ''}
-      <button onclick="document.getElementById('admin-modal-tmp').remove()" style="width:100%;background:#0284c7;color:white;border:none;border-radius:0.75rem;padding:0.85rem;font-weight:600;cursor:pointer;">Entendido</button>
-    `);
-    return;
-  }
-
-  // Como eres el único admin, usamos el correo ya guardado (no pedirlo de nuevo)
-  modalDark(`
-    <p style="margin-bottom:0.75rem;text-align:center;">Se enviará el enlace para recuperar tu <strong>${tipo}</strong> a:</p>
-    <p style="color:#38bdf8;text-align:center;margin-bottom:1rem;font-weight:600;">${cfg.email}</p>
-    <p style="font-size:0.8rem;color:#94a3b8;text-align:center;margin-bottom:1rem;">(Envío real cuando conectemos Supabase)</p>
-    <button onclick="document.getElementById('admin-modal-tmp').remove()" style="width:100%;background:#0284c7;color:white;border:none;border-radius:0.75rem;padding:0.85rem;font-weight:600;cursor:pointer;">Entendido</button>
-  `);
-}
-
-if (sessionStorage.getItem('ciclosan_admin') === 'true') {
-  window.location.href = 'dashboard.html';
-}
+// Si ya hay una sesión de administrador abierta, entra directo al panel
+(async () => {
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (data.session && (await esAdmin())) window.location.replace('dashboard.html');
+  } catch (_) { /* se queda en el login */ }
+})();

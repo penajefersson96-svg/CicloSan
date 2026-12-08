@@ -14,8 +14,8 @@ Las sospechas que revisé y **resultaron falsas** también se listan, para no co
 | # | Nivel | Problema | Estado |
 |---|-------|----------|--------|
 | A1 | ALTO (latente; sube a CRÍTICO al conectar el admin) | XSS almacenado: no existe función de escape y los datos de usuarios entran crudos a `innerHTML` | 2.ª barrera aplicada (parche 1.4); falta escapar al mostrar, al conectar cada módulo (helper `esc()` abajo) |
-| A2 | MEDIO | Usuario y clave del admin en `admin/js/admin-config.js`, publicados en el sitio | Retirar al conectar el admin (parte 5) |
-| A3 | MEDIO | Cualquier usuario con sesión puede leer los datos de pago del admin | Se corrige en la parte 2 |
+| A2 | MEDIO | Usuario y clave del admin en `admin/js/admin-config.js`, publicados en el sitio | Resuelto en la parte 3a-1 (el archivo se elimina y también la clave por defecto que traía `admin.js`); falta confirmar en pantalla. **La clave `ciclosan2025` ya estuvo publicada: no la reutilices en ningún sitio** |
+| A3 | MEDIO | Cualquier usuario con sesión puede leer los datos de pago del admin | Parche 1.8 entregado (pendiente de ejecutar) |
 | A4 | MEDIO | `eliminar_usuario` borra membresías de sanes activos y, por cascada, el historial de pagos | ✅ Corregido y verificado (parche 1.4) |
 | A5 | BAJO | Sin validación de caracteres en nombre, apellido y datos del pago (raíz de A1) | ✅ Corregido y verificado (parche 1.4) |
 | A6 | BAJO | `registro_disponible` (público) revela si un correo/teléfono/cédula existe y si una cédula está en lista negra | Decisión del dueño |
@@ -57,7 +57,7 @@ Las sospechas que revisé y **resultaron falsas** también se listan, para no co
 
 - **Dónde:** `admin_settings`, política `settings_select ... using (true)`.
 - **Consecuencia:** un participante puede consultar la API y ver el Pago Móvil del admin antes de la ventana de 3 días. No permite robar dinero, pero rompe la regla de revelarlo solo cuando toca pagar.
-- **Solución:** parte 2. Los datos de pago salen por una función que respeta la ventana. Ya existe `pais_pagos` (parche 1.3), legible solo por el admin.
+- **Solución (parche 1.8):** `admin_settings` pasa a ser legible solo por el admin y los participantes reciben los datos de pago únicamente por `cuota_actual()`, desde 3 días antes de la fecha de pago, tomados de `pais_pagos` (parche 1.3).
 
 ## A4 · Eliminar usuario destruye historial de pagos (MEDIO)
 

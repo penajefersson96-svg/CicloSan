@@ -24,13 +24,9 @@ function repararReferidosPromotores() {
 // CicloSan Admin - Con separación en 3 secciones
 // ========================================
 
-if (sessionStorage.getItem('ciclosan_admin') !== 'true') {
-  window.location.href = 'index.html';
-}
-
+// La sesión se verifica con Supabase en js/admin-session.js; aquí solo se cierra sesión.
 document.getElementById('btn-logout-admin').addEventListener('click', function () {
-  sessionStorage.removeItem('ciclosan_admin');
-  window.location.href = 'index.html';
+  if (window.adminSignOut) window.adminSignOut(); else window.location.href = 'index.html';
 });
 
 const modalSan = document.getElementById('modal-san');
@@ -674,7 +670,7 @@ function mostrarAvisoAdmin(msg) {
 function getAdminConfig() {
   const def = {
     usuario: 'admin',
-    password: 'ciclosan2025', // TEMPORAL: igual que admin-config.js. Se elimina al migrar a Supabase
+    password: '',
     email: '',
     pagoBanco: '',
     pagoCedula: '',
@@ -709,12 +705,8 @@ window.guardarAjustesAdmin = function() {
   const actual = document.getElementById('admin-pass-actual').value;
   const nueva = document.getElementById('admin-pass-nueva').value;
 
-  if (actual && actual !== cfg.password) {
-    mostrarAvisoAdmin('La clave actual es incorrecta');
-    return;
-  }
-  if (nueva && nueva.length < 6) {
-    mostrarAvisoAdmin('La nueva clave debe tener al menos 6 caracteres');
+  if (actual || nueva) {
+    mostrarAvisoAdmin('La clave del administrador se cambia con "¿Olvidaste tu clave?" en la pantalla de inicio de sesión');
     return;
   }
 
@@ -723,7 +715,6 @@ window.guardarAjustesAdmin = function() {
   cfg.pagoBanco = document.getElementById('admin-pago-banco').value.trim();
   cfg.pagoCedula = document.getElementById('admin-pago-cedula').value.trim();
   cfg.pagoTelefono = document.getElementById('admin-pago-telefono').value.trim();
-  if (nueva) cfg.password = nueva;
 
   saveAdminConfig(cfg);
   mostrarAvisoAdmin('Ajustes guardados');

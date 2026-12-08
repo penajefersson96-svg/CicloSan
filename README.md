@@ -298,15 +298,33 @@ Empaquetar la misma web como TWA (Trusted Web Activity) o Capacitor. El README y
 | 1 | **Países:** tabla `paises`, `pais_codigo` en perfiles y sanes, candado de país al unirse, datos de pago por país, admins por país (`supabase/patch_1_3.sql`) | **Hecho y verificado** (8/8 filas correctas). `pais_pagos` de Venezuela quedó vacía porque `admin_settings` nunca se había llenado: configurar el Pago Móvil cuando se conecte el admin |
 | 1.5 | **Auditoría de seguridad** (`AUDITORIA_SEGURIDAD.md`) + `supabase/patch_1_4_seguridad.sql` (texto seguro, fecha de pago, eliminar usuario sin borrar historial, retiros solo de cuentas activas) | **Hecho y verificado** (8/8 filas correctas) |
 | 1.6 | **Salir de un San y eliminar un San:** `salir_san`, `eliminar_san`, sin copias automáticas duplicadas (`supabase/patch_1_5_salir_san.sql`) | **Hecho y verificado** (7/7 filas correctas) |
-| 2a | **Tasa BCV automática:** tabla `tasas`, `tasa_del_dia()`, `tasa_actual()`, carga manual del admin, consulta horaria a la API desde la propia base de datos con `pg_cron` + `pg_net` (`supabase/patch_1_6_tasas.sql` y `patch_1_6b_tasa_automatica.sql`) | Entregado; pendiente de ejecutar y verificar |
-| 2b | **Sanes en USD + ventana de datos de pago:** `sanes.moneda`, cuota en USD convertida a Bs con la tasa del día, monto y datos juntos 3 días antes, cierre de la fuga de `admin_settings`, pago de turno en Bs a la tasa del día | Siguiente |
-| 3 | Conectar `app.js` (listar sanes por país/moneda, unirse) a Supabase | Pendiente |
-| 4 | Conectar `pagos.js` y `perfil.js` (incluye **foto de perfil**, Supabase Storage) | Pendiente |
-| 5 | Conectar admin (con selector de país) y promotor; quitar credenciales del código | Pendiente |
+| 2a | **Tasa BCV automática:** tabla `tasas`, `tasa_del_dia()`, `tasa_actual()`, carga manual del admin, consulta horaria a la API desde la propia base de datos con `pg_cron` + `pg_net` (`supabase/patch_1_6_tasas.sql` y `patch_1_6b_tasa_automatica.sql`) | **Hecho y verificado** (7/7 y 5/5). Falta confirmar la primera lectura real de la API (prueba inmediata) |
+| 2a.1 | **Tasa con 2 decimales** (935,48) en la lectura automática y en la carga manual (`supabase/patch_1_7_tasa_dos_decimales.sql`) | **Hecho y verificado** (6/6). La API ya funciona en vivo: primera tasa guardada 936,35 (rige 7-dic-2026, fuente `dolarapi`) |
+| 2b | **Sanes en USD + ventana de datos de pago + cobro de turno en Bs** (`supabase/patch_1_8_sanes_usd.sql`): `sanes.moneda`, cuota en USD convertida a Bs con la tasa del día, monto y datos juntos 3 días antes, `calcular_cobro_turno`, `registrar_cobro_turno` con tasa y Bs, notificaciones de pagos, cierre de la fuga de `admin_settings` | **Hecho y verificado** (13/13; la fila 13 queda en `false` hasta que el admin llene su Pago Móvil) |
+| 2c | **Orden estricto de los turnos:** el turno N solo se paga si los turnos menores ya se pagaron (`supabase/patch_1_9_orden_turnos.sql`; error `TURNO_ANTERIOR_PENDIENTE`) | Entregado; pendiente de ejecutar y verificar |
+| 3a-1 | **Admin: login real con Supabase.** Entra con correo y clave; el acceso solo se concede si `is_admin()` da `true`; "¿Olvidaste tu clave?" envía el enlace al correo y abre `reset.html`; el dashboard queda oculto hasta confirmar la sesión; se elimina `admin-config.js` (credenciales públicas, hallazgo A2). Archivos: `admin/index.html`, `admin/dashboard.html`, `admin/js/admin-auth.js`, `admin/js/admin-session.js`, `admin/js/admin.js` | Entregado; pendiente de probar en pantalla |
+| 3a-2 | **Admin: pestaña Sanes en Supabase** (crear con selector de moneda **Bs / US$**, editar, activar, eliminar con `eliminar_san`, ver participantes) | Siguiente |
+| 3a-3 | **Admin: Ajustes en Supabase** (editar el Pago Móvil en `pais_pagos`; ver la tasa del día y cargarla a mano con `cargar_tasa_manual`) | Pendiente |
+| 3b | Conectar `app.js` (participante: listar sanes por país/moneda, unirse, **salir**) a Supabase | Pendiente |
+| 4 | Conectar `pagos.js` y `perfil.js` (incluye **foto de perfil**, Supabase Storage; muestra monto y datos 3 días antes con `cuota_actual`) | Pendiente |
+| 5 | Conectar el resto del admin (pagos, participantes, turnos por pagar con `calcular_cobro_turno`, promotores, retiros; selector de país) y el panel de promotor | Pendiente |
 | 6 | **Notificaciones** tipo app (campana, sonido, push), ver §22 | Pendiente |
 | 6.5 | Bancos, tipos de documento, estados/ciudades y zona horaria por país | Pendiente |
 | 7 | Versión de tienda: quitar landing, dominio propio, Play Store | Futuro (ver §17) |
 | 8 | Verificación de identidad (foto + rostro) y pasarela de pago | Futuro (ver §17) |
+
+**Por qué el admin va antes que la app del participante (decisión de orden):** hoy no existe ningún San en Supabase (la tabla `sanes` está vacía) y los sanes solo se pueden crear desde el panel de admin, que sigue guardando todo en `localStorage` (1.691 líneas, escrito de forma síncrona). Sin el admin conectado no habría nada que mostrarle al participante. Por eso la parte 3a conecta primero el login y la pestaña Sanes (incluida la opción de **crear Sanes en dólares**, pedida por el dueño: el formulario de crear San debe llevar un selector de moneda, con comisiones del 15% / 13% calculadas en la moneda elegida y etiqueta "Monto (US$)" o "Monto (Bs)").
+
+**Requisito previo de la parte 3a:** una cuenta de admin en Supabase, con el correo que el dueño eligió para administrar (no se escribe aquí para no exponerlo si el repositorio es público).
+
+- Cédula, teléfono y correo son **únicos por cuenta** (índices `profiles_cedula_uq`, `profiles_telefono_uq`, `profiles_email_uq`). Si el dueño ya tiene una cuenta de participante con su cédula y teléfono, la cuenta de admin **no puede repetirlos**.
+- Decisión: la cuenta de admin es una **cuenta técnica de administración**, con identidad reservada (nombre "Administración CicloSan", una cédula y un teléfono de formato válido que no pertenezcan a nadie) y nunca se usa para unirse a un San. La cuenta personal del dueño sigue siendo una cuenta normal de participante. Si más adelante hay un RIF u otro dato real del negocio, se cambia desde el SQL Editor.
+- La cuenta **debe registrarse desde la app** (formulario de registro), no con "Add user" del panel de Supabase: el disparador `handle_new_user` exige cédula, teléfono, nombre y apellido y rechazaría un usuario creado sin ellos (`DATOS_INCOMPLETOS`).
+- Después de confirmar el correo, se asciende con: `update public.profiles set role = 'admin' where email = 'CORREO_DEL_ADMIN';`
+
+Mientras las demás pestañas del admin (pagos, participantes, promotores, retiros) no estén conectadas, siguen mostrando datos de `localStorage` de ese navegador, no los de Supabase.
+
+**Estado del panel de admin tras la 3a-1:** el login ya es real (Supabase), pero **todas las pestañas siguen leyendo `localStorage`** hasta que se conecten (3a-2 Sanes, 3a-3 Ajustes y la parte 5 el resto). Mientras tanto no conviene escribir el Pago Móvil en Ajustes: hoy se guardaría solo en ese navegador, no en Supabase. Los cambios de clave se hacen con "¿Olvidaste tu clave?"; el cambio de clave local de Ajustes quedó desactivado.
 
 Al ejecutar un parche SQL: pegar completo en Supabase → SQL Editor → Run; el último resultado que devuelve es la verificación que se comparte para confirmar el estado.
 
@@ -351,17 +369,31 @@ Al ejecutar un parche SQL: pegar completo en Supabase → SQL Editor → Run; el
 
 ---
 
-## 19. Sanes en dólares y tasa BCV (decisiones del dueño; se implementa en la parte 2)
+## 19. Sanes en dólares y tasa BCV (decisiones del dueño)
 
-- Mismas reglas que el San en bolívares (cupos 5/10, comisión 15% / 13%, mora 5% diario desde el 2.º día), calculadas **en dólares** (`sanes.moneda = 'USD'`).
-- **Tasa:** API `https://ve.dolarapi.com/v1/dolares/oficial` (la misma que usa el proyecto Doriteque desde el navegador). Respuesta verificada el 6-dic-2026: `{"moneda":"USD","fuente":"oficial","nombre":"Dólar","compra":null,"venta":null,"promedio":935.4819,"fechaActualizacion":"2026-12-04T00:00:00-04:00"}`. Se usa `promedio` y la **fecha de `fechaActualizacion`** como día desde el que rige la tasa (fines de semana y feriados rige la última publicada).
-- **Actualización automática (parte 2a):** la propia base de datos de Supabase consulta la API **cada hora** (`pg_cron` + `pg_net`; el celular del usuario nunca la consulta) y guarda la tasa en `tasas`. Se rechaza y se avisa al admin si la API da error, una fecha absurda o un cambio de más de 25% respecto a la tasa anterior; también se avisa (máx. 1 vez al día) si pasan 36 horas sin tasa nueva. El admin puede cargarla a mano (`cargar_tasa_manual`; la manual gana a la automática del mismo día).
-- **Requisito del plan gratuito:** `pg_cron` y `pg_net` se activan en Supabase → Database → Extensions; si el plan no las ofreciera, plan B: un cron gratuito externo (Cloudflare Worker con Cron Trigger o GitHub Actions) que llame a una función de Supabase.
+**Reglas de negocio (confirmadas por el dueño):**
+- El San en dólares tiene las mismas reglas que el de bolívares (5 o 10 cupos, comisión 15% fraccionada / 13% única, mora 5% por día desde el 2.º día), calculadas **en dólares**. Ejemplo: San de $100 → el que recibe el turno cobra $100.
+- **Comisión fraccionada:** se suma en cada cuota. **Comisión única:** se paga junto con la 1.ª cuota. Ambas en dólares.
+- **Quien paga una cuota paga en bolívares a la tasa BCV del día en que paga** (el servidor calcula el monto; el usuario no lo decide).
+- **El admin paga los turnos el día de pago acordado (normalmente en la tarde) en bolívares a la tasa de ese día.** Antes de pagar, el admin ve cuántos bolívares son (`calcular_cobro_turno`).
+- **Orden de pago de turnos (dicho por el dueño):** cuando el San ya empezó y llega el día de pago de las cuotas, el admin paga primero el turno 1, después el 2 y así sucesivamente: **no puede saltarse ningún participante ni número**. El servidor lo exige (parche 1.9): `calcular_cobro_turno` informa `turno_anterior_pendiente` y `registrar_cobro_turno` rechaza con `TURNO_ANTERIOR_PENDIENTE`. El turno N corresponde a la fecha de pago de la cuota N (`fecha_inicio + (N-1) × 7 días`); la fecha no se exige, solo el orden.
+- **Visibilidad:** en el San en USD, el **monto a pagar y los datos de pago aparecen juntos 3 días antes** de la fecha de pago y el monto se recalcula cada día (tasa + mora) hasta que paguen; antes de eso no se muestran. En el San en Bs el monto siempre está visible y los datos de pago aparecen 3 días antes.
+
+**Tasa:**
+- API `https://ve.dolarapi.com/v1/dolares/oficial` (la misma que usa el proyecto Doriteque desde el navegador). Respuesta verificada el 6-dic-2026: `{"moneda":"USD","fuente":"oficial","nombre":"Dólar","compra":null,"venta":null,"promedio":935.4819,"fechaActualizacion":"2026-12-04T00:00:00-04:00"}`. Se usa `promedio` y la **fecha de `fechaActualizacion`** como día desde el que rige (fines de semana y feriados rige la última publicada).
+- **La tasa se guarda y se usa con 2 decimales** (935,48). El monto en Bs = dólares × tasa de 2 decimales, redondeado a 2 decimales.
+- **Actualización automática:** la propia base de datos consulta la API **cada hora** (`pg_cron` + `pg_net`, plan gratuito de Supabase; el celular del usuario nunca la consulta). Se rechaza y se avisa al admin si la API da error, una fecha absurda o un cambio de más de 25%; también se avisa (máx. 1 vez al día) si pasan 36 horas sin tasa nueva. El admin puede cargarla a mano (`cargar_tasa_manual`; la manual gana a la automática del mismo día). Plan B si dejaran de ofrecer las extensiones: cron externo gratuito (Cloudflare Worker o GitHub Actions).
 - La tabla `tasas` es dólar → bolívar; para otro país se agregará una columna de par de monedas.
-- **Se paga en bolívares a la tasa del día del pago.** El servidor calcula el monto en Bs; el usuario no lo decide. Cada pago guarda monto USD, tasa usada y monto Bs.
-- **Visibilidad:** en el San en Bs el monto está siempre visible. En el San en USD el **monto y los datos de pago se revelan juntos 3 días antes de la fecha de pago**, y el monto se recalcula cada día (tasa + mora) hasta que paguen; así cada cuota.
-- **Turno cobrado:** al beneficiario se le paga el monto en dólares **convertido a bolívares a la tasa del día del pago**, no en divisa. La factura guarda USD, tasa y Bs.
-- Nota de seguridad: hoy `admin_settings` permite a cualquier usuario con sesión leer los datos de pago (`settings_select ... using (true)`). Se corrige en la parte 2, entregando los datos de pago por una función que respeta la ventana de 3 días.
+
+**Modelo (parche 1.8):**
+- `sanes.moneda` (`VES` o `USD`); los sanes en USD solo existen para Venezuela (`sanes_usd_solo_ve`). `monto` y las comisiones del San están en su moneda. La copia automática nunca mezcla monedas.
+- `pagos.monto` es **siempre lo que se paga en bolívares** (lo que el admin verifica en el banco). Además `pagos.moneda`, `pagos.monto_usd` y `pagos.tasa` guardan en qué moneda es el San, los dólares y la tasa usada; `cuota_base`, `comision_cuota` y `mora_monto` están en la moneda del San.
+- `cuota_actual()` devuelve, con la ventana abierta, el monto y los **datos de pago de `pais_pagos`** (el admin debe llenarlos). En USD con la ventana cerrada no devuelve montos.
+- `calcular_cobro_turno(membership)` → `{moneda, monto_usd, tasa, monto_bs, fecha, ya_cobrado}` con la tasa de hoy. `registrar_cobro_turno(membership, comprobante, monto_bs)` guarda dólares, tasa y bolívares en `memberships.comprobante_turno` (los datos del servidor no se pueden pisar); si el admin manda el `monto_bs` que vio y ya no coincide, falla con `MONTO_CAMBIO`. Solo para sanes activos o terminados (`SAN_NO_ACTIVO`): mientras un San está **abierto** (juntando gente, sin haber empezado) no hay cuotas pagadas, así que no hay nada que pagarle a nadie; la regla solo evita marcar un turno como pagado por error antes de que el San empiece.
+- **Comisión del promotor en un San en USD:** se acredita en bolívares, a la tasa del día en que se pagó la última cuota (decisión de diseño; el saldo del promotor sigue siendo en Bs).
+- Códigos de error nuevos para el front: `TASA_NO_DISPONIBLE`, `MONTO_CAMBIO`, `SAN_NO_ACTIVO`, `COMPROBANTE_INVALIDO`, `FUERA_DE_VENTANA` (ya existía).
+- **Notificaciones que ya se generan:** pago reportado (a los admins), pago aprobado/rechazado y turno pagado (al participante), San eliminado, tasa sospechosa o desactualizada (a los admins).
+- La fuga de datos de pago de `admin_settings` queda cerrada: solo el admin la lee (hallazgo A3).
 
 ---
 
@@ -406,4 +438,4 @@ Al ejecutar un parche SQL: pegar completo en Supabase → SQL Editor → Run; el
 
 ---
 
-*Última actualización: partes 1, 1.5 y 1.6 verificadas; parte 2a (tasa BCV automática, parches 1.6 y 1.6b) entregada; v0.3.4 del front sin cambios.*
+*Última actualización: base de datos de las partes 1 a 2b verificada (parches 1.3 a 1.8); parche 1.9 (orden de turnos) entregado; parte 3a-1 (login del admin con Supabase) entregada; siguiente: 3a-2 (pestaña Sanes con opción USD) y 3a-3 (Pago Móvil y tasa).*
