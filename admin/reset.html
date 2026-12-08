@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CicloSan Admin – Nueva clave</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="robots" content="noindex" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/admin.css" />
+</head>
+<body>
+
+  <div class="admin-login-page">
+    <div class="admin-login-card">
+      <div class="admin-logo">
+        <img src="/icons/icon-192.png" alt="CicloSan" style="width:4.5rem; height:4.5rem; border-radius:1.2rem; object-fit:cover; margin-bottom:0.75rem;" />
+        <h1>CicloSan Admin</h1>
+        <p>Crear nueva clave</p>
+      </div>
+
+      <p id="sub" style="color:#94a3b8;font-size:0.9rem;text-align:center;margin-bottom:1rem;">Verificando tu enlace…</p>
+
+      <form id="form" hidden>
+        <div class="form-group">
+          <label for="p1">Nueva clave</label>
+          <input type="password" id="p1" autocomplete="new-password" required />
+        </div>
+        <div class="form-group">
+          <label for="p2">Repite la nueva clave</label>
+          <input type="password" id="p2" autocomplete="new-password" required />
+        </div>
+        <button type="submit" id="btn" class="btn-admin">Guardar clave</button>
+      </form>
+
+      <div id="msg" style="margin-top:1rem;font-size:0.9rem;min-height:1.2rem;text-align:center;"></div>
+      <div id="detalle" style="font-size:0.75rem;color:#64748b;text-align:center;margin-top:0.25rem;"></div>
+
+      <div style="text-align:center;margin-top:1rem;">
+        <a href="index.html" style="color:#38bdf8;font-size:0.85rem;">← Volver al acceso del administrador</a>
+      </div>
+
+      <p class="admin-footer">Acceso restringido · Solo administrador</p>
+    </div>
+  </div>
+
+  <script type="module" src="js/admin-reset.js"></script>
+</body>
+</html><!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title></title>
+</head>
+
+<body>
+  
+</body>
+
+</html>

@@ -24,9 +24,20 @@ supabase.auth.onAuthStateChange((evento) => {
 });
 // Respaldo: si el enlace ya fue procesado, hay sesión de recuperación
 supabase.auth.getSession().then(({ data }) => { if (data.session) habilitar(); });
-setTimeout(() => {
-  if (!listo) { sub.textContent = ''; decir('El enlace no es válido o ya venció. Pide uno nuevo desde "¿Olvidaste tu clave?".', false); }
-}, 4000);
+// Supabase deja el motivo del fallo en la dirección del enlace (#error_code=...)
+const errUrl = new URLSearchParams(location.hash.replace(/^#/, '')).get('error_code')
+            || new URLSearchParams(location.search).get('error_code');
+if (errUrl) {
+  sub.textContent = '';
+  decir(errUrl === 'otp_expired'
+    ? 'El enlace ya venció o ya se usó. Pide uno nuevo desde "¿Olvidaste tu clave?" y usa solo el correo más reciente.'
+    : 'El enlace no es válido. Pide uno nuevo desde "¿Olvidaste tu clave?".', false);
+} else {
+  // Espera generosa: con conexión lenta o VPN la verificación puede tardar más de 4 segundos
+  setTimeout(() => {
+    if (!listo) { sub.textContent = ''; decir('El enlace está tardando más de lo normal en verificarse. Recarga la página; si sigue igual, pide uno nuevo desde "¿Olvidaste tu clave?".', false); }
+  }, 25000);
+}
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();

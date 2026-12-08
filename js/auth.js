@@ -109,6 +109,12 @@ export async function login(identifier, password) {
     localStorage.removeItem(CACHE);
     throw new Error('Esta cuenta fue deshabilitada y no puede iniciar sesión');
   }
+  if (user.role === 'admin') {
+    // scope local: no se cierra la sesión del panel de administración (es otra sesión)
+    await supabase.auth.signOut({ scope: 'local' });
+    localStorage.removeItem(CACHE);
+    throw new Error('Esta cuenta es de administración y no se usa aquí. Entra por el panel de administración.');
+  }
   guardarCache(user);
   return { user };
 }
@@ -125,6 +131,11 @@ export async function getCurrentSession() {
     const user = await cargarPerfil(session.user.id);
     if (!user || user.estado !== 'activo') {
       await supabase.auth.signOut();
+      localStorage.removeItem(CACHE);
+      return null;
+    }
+    if (user.role === 'admin') {
+      await supabase.auth.signOut({ scope: 'local' });
       localStorage.removeItem(CACHE);
       return null;
     }

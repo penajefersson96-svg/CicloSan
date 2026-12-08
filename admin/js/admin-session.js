@@ -6,7 +6,7 @@
 // Esto es solo comodidad de pantalla: la seguridad real la aplican el RLS y las funciones del
 // servidor, que vuelven a comprobar is_admin() en cada operación.
 
-import { supabase } from '../../js/supabase-client.js';
+import { supabase } from './admin-supabase.js';
 
 async function verificar() {
   try {

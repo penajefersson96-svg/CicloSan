@@ -5,7 +5,7 @@
 // true (rol 'admin' activo en profiles). Esta pantalla no decide nada por sí sola: los permisos
 // reales los aplica el servidor (RLS y funciones) en cada operación.
 
-import { supabase } from '../../js/supabase-client.js';
+import { supabase } from './admin-supabase.js';
 
 const form = document.getElementById('admin-login-form');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -98,32 +98,27 @@ form?.addEventListener('submit', async (e) => {
   }
 });
 
-document.getElementById('btn-admin-forgot')?.addEventListener('click', () => {
-  modalDark(`
-    <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:0.75rem;text-align:center;">Recuperar clave</h3>
-    <p style="color:#94a3b8;font-size:0.9rem;margin-bottom:1rem;text-align:center;">Escribe el correo del administrador y te enviaremos un enlace para crear una clave nueva.</p>
-    <input id="admin-rec-email" type="email" autocomplete="email" placeholder="Correo del administrador"
-      style="width:100%;box-sizing:border-box;background:#020617;color:#f1f5f9;border:1px solid #334155;border-radius:0.75rem;padding:0.85rem;margin-bottom:0.75rem;" />
-    <button id="btn-rec-enviar" style="width:100%;background:#0284c7;color:white;border:none;border-radius:0.75rem;padding:0.85rem;font-weight:600;cursor:pointer;margin-bottom:0.6rem;">Enviar enlace</button>
-    <button id="btn-rec-cancelar" style="width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:0.75rem;padding:0.85rem;font-weight:600;cursor:pointer;">Cancelar</button>
-  `);
-  const input = document.getElementById('admin-rec-email');
-  input.value = document.getElementById('admin-user').value.trim();
-  document.getElementById('btn-rec-cancelar').onclick = cerrarModal;
-  document.getElementById('btn-rec-enviar').onclick = async () => {
-    const email = input.value.trim().toLowerCase();
-    if (!EMAIL_RE.test(email)) { modalAviso('Escribe un correo válido'); return; }
-    // Es la misma página de cambio de clave que usan los participantes
-    const redirectTo = new URL('../reset.html', window.location.href).href;
-    let limite = false;
-    try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
-      limite = !!error && (error.status === 429 || /rate limit/i.test(error.message || ''));
-    } catch (_) { /* se muestra el mismo mensaje para no revelar si el correo existe */ }
-    modalAviso(limite
-      ? 'Ya se envió un enlace hace poco. Espera unos minutos antes de pedir otro.'
-      : 'Si el correo pertenece a una cuenta, te enviamos el enlace. Revisa también la carpeta de spam.');
-  };
+let enviandoRecuperacion = false;
+document.getElementById('btn-admin-forgot')?.addEventListener('click', async () => {
+  if (enviandoRecuperacion) return;
+  enviandoRecuperacion = true;
+  try {
+    // El servidor envía el enlace al correo del administrador y lo manda a admin/reset.html.
+    // El correo nunca pasa por esta pantalla: solo se cambia desde adentro del panel.
+    const { data, error } = await supabase.rpc('admin_solicitar_recuperacion');
+    if (error) throw error;
+    if (data === 'enviado') {
+      modalAviso('Enviamos el enlace al correo del administrador. Ábrelo desde ese correo y usa solo el más reciente.');
+    } else if (data === 'espera') {
+      modalAviso('Ya se envió un enlace hace unos minutos. Revisa el correo del administrador (también la carpeta de spam) y usa el más reciente. Si no llegó, espera unos minutos y vuelve a intentarlo.');
+    } else {
+      modalAviso('No se pudo enviar el enlace en este momento. Inténtalo de nuevo más tarde.');
+    }
+  } catch (_) {
+    modalAviso('No se pudo enviar el enlace. Revisa tu conexión e inténtalo de nuevo.');
+  } finally {
+    enviandoRecuperacion = false;
+  }
 });
 
 // Si ya hay una sesión de administrador abierta, entra directo al panel

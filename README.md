@@ -1,4 +1,4 @@
-# CicloSan — Documentación del proyecto (v0.3.4)
+# CicloSan — Documentación del proyecto (v0.3.5)
 
 **App de ahorro colaborativo (San / tanda / cadena de turnos) orientada a Venezuela.**  
 Stack actual: **HTML / CSS / JS vanilla** + **Supabase** (migración en curso: auth ya conectada, el resto aún en localStorage), publicada en **Cloudflare Pages** como **PWA** (y más adelante Play Store).
@@ -303,8 +303,10 @@ Empaquetar la misma web como TWA (Trusted Web Activity) o Capacitor. El README y
 | 2b | **Sanes en USD + ventana de datos de pago + cobro de turno en Bs** (`supabase/patch_1_8_sanes_usd.sql`): `sanes.moneda`, cuota en USD convertida a Bs con la tasa del día, monto y datos juntos 3 días antes, `calcular_cobro_turno`, `registrar_cobro_turno` con tasa y Bs, notificaciones de pagos, cierre de la fuga de `admin_settings` | **Hecho y verificado** (13/13; la fila 13 queda en `false` hasta que el admin llene su Pago Móvil) |
 | 2c | **Orden estricto de los turnos:** el turno N solo se paga si los turnos menores ya se pagaron (`supabase/patch_1_9_orden_turnos.sql`; error `TURNO_ANTERIOR_PENDIENTE`) | Entregado; pendiente de ejecutar y verificar |
 | 3a-1 | **Admin: login real con Supabase.** Entra con correo y clave; el acceso solo se concede si `is_admin()` da `true`; "¿Olvidaste tu clave?" envía el enlace al correo y abre `reset.html`; el dashboard queda oculto hasta confirmar la sesión; se elimina `admin-config.js` (credenciales públicas, hallazgo A2). Archivos: `admin/index.html`, `admin/dashboard.html`, `admin/js/admin-auth.js`, `admin/js/admin-session.js`, `admin/js/admin.js` | Entregado; pendiente de probar en pantalla |
-| 3a-2 | **Admin: pestaña Sanes en Supabase** (crear con selector de moneda **Bs / US$**, editar, activar, eliminar con `eliminar_san`, ver participantes) | Siguiente |
-| 3a-3 | **Admin: Ajustes en Supabase** (editar el Pago Móvil en `pais_pagos`; ver la tasa del día y cargarla a mano con `cargar_tasa_manual`) | Pendiente |
+| 3a-1b | **Admin separado de los participantes:** el panel usa su propia sesión (`admin/js/admin-supabase.js`, clave de almacenamiento `ciclosan-admin-auth`); página de nueva clave exclusiva del admin (`admin/reset.html`, `admin/js/admin-reset.js`); "¿Olvidaste tu clave?" se resuelve en el servidor (ver 3a-1c); las cuentas admin ya no entran a la app de participantes (`js/auth.js`); se corrige el falso "enlace vencido" de `js/reset.js` (se rendía a los 4 s; ahora lee el motivo real de la dirección y espera 25 s). Versión 0.3.5 (`VERSION` y caché de `sw.js`) | Entregado; pendiente de probar en pantalla |
+| 3a-1c | **Recuperar la clave del admin de una vez, sin escribir correo:** el botón llama a `admin_solicitar_recuperacion()` (`supabase/patch_1_10_recuperacion_admin.sql`); el servidor busca la cuenta admin activa y pide a Supabase Auth (con `pg_net`) que envíe el enlace a `admin/reset.html`. El correo del admin no está en el código ni se muestra en pantalla; solo cambia desde adentro (al cambiar el correo de la cuenta, el disparador `sync_email` actualiza `profiles.email`). Un solo envío cada 3 minutos (anti-abuso: el botón es público). Si cambia el dominio: `update public.admin_recuperacion set redirect_url = ...` | Entregado; pendiente de ejecutar y probar |
+| 3a-2 | **Admin: pestaña Sanes en Supabase** (crear con selector de moneda **Bs / US$**, editar, activar, eliminar con `eliminar_san`, ver participantes). Nota: en `admin/js/` hay un borrador (`admin-sanes.js`, `admin-sanes-core.js`) que **no se carga en ninguna página** y llama a `crear_san`, `editar_san` y `activar_san`, funciones que **todavía no existen en la base de datos**; además importa el cliente compartido en vez de `admin-supabase.js`. Hay que revisarlo contra la base real antes de usarlo | Siguiente |
+| 3a-3 | **Admin: Ajustes en Supabase** (editar el Pago Móvil en `pais_pagos`; ver la tasa del día y cargarla a mano con `cargar_tasa_manual`); **cambiar el correo del admin desde adentro**, con `auth.updateUser({ email })`, que pide confirmación por correo | Pendiente |
 | 3b | Conectar `app.js` (participante: listar sanes por país/moneda, unirse, **salir**) a Supabase | Pendiente |
 | 4 | Conectar `pagos.js` y `perfil.js` (incluye **foto de perfil**, Supabase Storage; muestra monto y datos 3 días antes con `cuota_actual`) | Pendiente |
 | 5 | Conectar el resto del admin (pagos, participantes, turnos por pagar con `calcular_cobro_turno`, promotores, retiros; selector de país) y el panel de promotor | Pendiente |
@@ -325,6 +327,8 @@ Empaquetar la misma web como TWA (Trusted Web Activity) o Capacitor. El README y
 Mientras las demás pestañas del admin (pagos, participantes, promotores, retiros) no estén conectadas, siguen mostrando datos de `localStorage` de ese navegador, no los de Supabase.
 
 **Estado del panel de admin tras la 3a-1:** el login ya es real (Supabase), pero **todas las pestañas siguen leyendo `localStorage`** hasta que se conecten (3a-2 Sanes, 3a-3 Ajustes y la parte 5 el resto). Mientras tanto no conviene escribir el Pago Móvil en Ajustes: hoy se guardaría solo en ese navegador, no en Supabase. Los cambios de clave se hacen con "¿Olvidaste tu clave?"; el cambio de clave local de Ajustes quedó desactivado.
+
+**Configuración necesaria en Supabase para el enlace del admin:** en Authentication → URL Configuration → *Redirect URLs* hay que agregar la página de clave del admin con la dirección real del sitio, por ejemplo `https://ciclosan.pages.dev/admin/reset.html`. Si no está en la lista, Supabase ignora la dirección pedida y manda el enlace a la página principal. Además, Supabase solo deja **un enlace de recuperación vigente a la vez** (el último que se pidió) y su vencimiento se ajusta en Authentication → Email ("Email OTP Expiration").
 
 Al ejecutar un parche SQL: pegar completo en Supabase → SQL Editor → Run; el último resultado que devuelve es la verificación que se comparte para confirmar el estado.
 
@@ -438,4 +442,4 @@ Al ejecutar un parche SQL: pegar completo en Supabase → SQL Editor → Run; el
 
 ---
 
-*Última actualización: base de datos de las partes 1 a 2b verificada (parches 1.3 a 1.8); parche 1.9 (orden de turnos) entregado; parte 3a-1 (login del admin con Supabase) entregada; siguiente: 3a-2 (pestaña Sanes con opción USD) y 3a-3 (Pago Móvil y tasa).*
+*Última actualización: base de datos de las partes 1 a 2b verificada (parches 1.3 a 1.8); parche 1.9 (orden de turnos) entregado; partes 3a-1 (login del admin con Supabase), 3a-1b (admin separado) y 3a-1c (recuperación desde el servidor) entregadas; v0.3.5; siguiente: 3a-2 (pestaña Sanes con opción USD) y 3a-3 (Pago Móvil y tasa).*
