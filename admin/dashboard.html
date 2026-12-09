@@ -182,6 +182,37 @@
             <button type="button" class="btn-admin" style="margin-top:0.6rem;background:#334155;" onclick="cargarTasaManual()">Cargar tasa</button>
           </div>
         </div>
+        <div class="perfil-card" style="background:#0f172a;border:1px solid #1e293b;border-radius:1rem;padding:1.25rem;max-width:480px;margin-top:1.25rem;">
+          <h3 style="font-size:1.05rem;font-weight:700;margin-bottom:0.25rem;">Seguridad de la cuenta</h3>
+          <p style="color:#94a3b8;font-size:0.85rem;margin-bottom:0.5rem;">Correo actual: <strong id="cuenta-email">…</strong></p>
+          <p id="cuenta-pendiente" style="color:#fbbf24;font-size:0.85rem;margin-bottom:1rem;"></p>
+
+          <div class="form-group">
+            <label for="cuenta-clave-actual">Confirma tu clave actual (se pide en cada cambio)</label>
+            <input type="password" id="cuenta-clave-actual" autocomplete="current-password" />
+          </div>
+
+          <h4 style="font-size:0.95rem;font-weight:600;margin:1.25rem 0 0.75rem;">Cambiar clave</h4>
+          <div class="form-group">
+            <label for="cuenta-clave-nueva">Clave nueva (mínimo 10, con mayúscula, minúscula y número)</label>
+            <input type="password" id="cuenta-clave-nueva" autocomplete="new-password" />
+          </div>
+          <div class="form-group">
+            <label for="cuenta-clave-repite">Repite la clave nueva</label>
+            <input type="password" id="cuenta-clave-repite" autocomplete="new-password" />
+          </div>
+          <button type="button" class="btn-admin" id="btn-cambiar-clave" onclick="cambiarClaveAdmin()">Cambiar clave</button>
+
+          <hr style="border:0;border-top:1px solid #1e293b;margin:1.5rem 0;" />
+
+          <h4 style="font-size:0.95rem;font-weight:600;margin-bottom:0.75rem;">Cambiar correo</h4>
+          <div class="form-group">
+            <label for="cuenta-correo-nuevo">Correo nuevo</label>
+            <input type="email" id="cuenta-correo-nuevo" autocomplete="email" />
+          </div>
+          <button type="button" class="btn-admin" id="btn-cambiar-correo" style="background:#334155;" onclick="cambiarCorreoAdmin()">Cambiar correo</button>
+        </div>
+
         <p style="margin-top:1.25rem;color:#64748b;font-size:0.8rem;">CicloSan Admin · v0.3.5</p>
       </div>
 
@@ -252,6 +283,7 @@
   <script type="module" src="js/admin-session.js"></script>
   <script src="js/admin.js"></script>
   <script type="module" src="js/admin-sanes.js"></script>
+  <script type="module" src="js/admin-cuenta.js"></script>
   <script src="../js/navigation.js"></script>
 </body>
 </html>
