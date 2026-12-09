@@ -1,8 +1,13 @@
 // ========================================
-// CicloSan - Dashboard del Usuario
+// CicloSan - Dashboard del Usuario (conectado a Supabase)
 // ========================================
+// Las reglas (un solo San a la vez, mismo país, cupos, turno al azar, salir solo antes de
+// que el San se active) las aplica el servidor en unirse_san() y salir_san(). Esta pantalla
+// solo muestra los datos y traduce los errores.
 
 import { getCurrentSession, logout } from './auth.js';
+import { supabase } from './supabase-client.js';
+import { esc, numero, formatoMonto, codigoError, fechaCorta } from './util.js';
 
 const userNameEl = document.getElementById('user-name');
 const userAvatarEl = document.getElementById('user-avatar');
@@ -10,104 +15,69 @@ const btnLogout = document.getElementById('btn-logout');
 const availableSanesContainer = document.getElementById('available-sanes');
 const mySanesContainer = document.getElementById('my-sanes');
 
-function formatMoney(amount) {
-  return 'Bs ' + Number(amount).toLocaleString('es-VE', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
+let usuario = null;
+let abiertos = [];     // sanes que aceptan participantes
+let misMembresias = []; // mis cupos, con los datos de cada San
+
+const MENSAJES = {
+  NO_AUTH: 'Tu sesión venció. Vuelve a iniciar sesión.',
+  CUENTA_NO_ACTIVA: 'Tu cuenta no puede unirse a Sanes. Contacta a soporte.',
+  COMISION_INVALIDA: 'Elige cómo quieres pagar la comisión.',
+  SAN_NO_DISPONIBLE: 'Este San ya no está disponible.',
+  PAIS_DISTINTO: 'Este San no está disponible en tu país.',
+  SAN_LLENO: 'Este San se llenó mientras decidías. Elige otro.',
+  YA_EN_SAN: 'Solo puedes participar en un San a la vez.',
+  NO_ES_MIEMBRO: 'Ya no formas parte de este San.',
+  SAN_YA_ACTIVO: 'Este San ya comenzó: no se puede salir una vez que está activo.',
+  NO_ENCONTRADO: 'No se encontró el San.'
+};
+const MENSAJE_GENERAL = 'No se pudo completar la acción. Revisa tu conexión e inténtalo de nuevo.';
+
+const ETIQUETA_ESTADO = { abierto: 'Abierto', activo: 'Activo', terminado: 'Terminado' };
+
+function simbolo(moneda) { return moneda === 'USD' ? 'US$' : 'Bs'; }
+function cuotaDe(san) { return Math.round((san.monto / san.max_miembros) * 100) / 100; }
+function estadoTexto(san) {
+  if (san.estado === 'abierto' && san.lleno) return 'Lleno · esperando inicio';
+  return ETIQUETA_ESTADO[san.estado] || san.estado;
 }
 
-function getSanes() {
-  return JSON.parse(localStorage.getItem('ciclosan_sanes') || '[]');
+// ========== Carga ==========
+async function cargarAbiertos() {
+  const { data, error } = await supabase.from('sanes')
+    .select('id, nombre, tipo, monto, moneda, max_miembros, miembros, comision_fraccionada, comision_unica')
+    .eq('estado', 'abierto').eq('lleno', false)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return (data || []).filter(s => s.miembros < s.max_miembros);
 }
 
-function saveSanes(sanes) {
-  localStorage.setItem('ciclosan_sanes', JSON.stringify(sanes));
+async function cargarMias() {
+  const { data, error } = await supabase.from('memberships')
+    .select('id, san_id, turno, comision_tipo, comision_monto, cuotas_pagadas, joined_at, ' +
+            'sanes(id, nombre, tipo, monto, moneda, max_miembros, miembros, estado, lleno, fecha_inicio)')
+    .eq('user_id', usuario.id)
+    .order('joined_at', { ascending: false });
+  if (error) throw error;
+  return (data || []).filter(m => m.sanes);
 }
 
-function getMemberships() {
-  return JSON.parse(localStorage.getItem('ciclosan_memberships') || '[]');
-}
-
-function saveMemberships(memberships) {
-  localStorage.setItem('ciclosan_memberships', JSON.stringify(memberships));
-}
-
-function getUsers() {
-  return JSON.parse(localStorage.getItem('ciclosan_users') || '[]');
-}
-
-// Limpiar membresías de Sanes que ya no existen
-function limpiarMembresiasHuerfanas() {
-  const sanes = getSanes();
-  const sanIds = sanes.map(s => s.id);
-  let memberships = getMemberships();
-
-  const membresiasValidas = memberships.filter(m => sanIds.includes(m.sanId));
-
-  if (membresiasValidas.length !== memberships.length) {
-    saveMemberships(membresiasValidas);
-    console.log('Membresías huérfanas eliminadas');
+async function recargar() {
+  try {
+    [abiertos, misMembresias] = await Promise.all([cargarAbiertos(), cargarMias()]);
+  } catch (_) {
+    const falla = `<div class="empty-state"><p>No se pudieron cargar los ciclos.</p>
+      <button class="btn-accent" style="margin-top:1rem;" onclick="recargarSanes()">Reintentar</button></div>`;
+    availableSanesContainer.innerHTML = falla;
+    mySanesContainer.innerHTML = '';
+    return;
   }
+  renderAvailableSanes();
+  renderMySanes();
 }
-
-// Asignar turnos faltantes
-function fixMissingTurns() {
-  const memberships = getMemberships();
-  const sanes = getSanes();
-  let changed = false;
-
-  memberships.forEach(mem => {
-    if (mem.turno === undefined || mem.turno === null || mem.turno === '') {
-      const san = sanes.find(s => s.id === mem.sanId);
-      if (!san) return;
-
-      const usedTurns = memberships
-        .filter(m => m.sanId === mem.sanId && m.turno !== undefined && m.turno !== null)
-        .map(m => m.turno);
-
-      const available = [];
-      for (let i = 1; i <= san.maxMiembros; i++) {
-        if (!usedTurns.includes(i)) {
-          available.push(i);
-        }
-      }
-
-      if (available.length > 0) {
-        mem.turno = available[0];
-        changed = true;
-      }
-    }
-  });
-
-  if (changed) {
-    saveMemberships(memberships);
-  }
-}
-
-// Asignar turno aleatorio
-function assignRandomTurn(sanId, maxMiembros) {
-  const memberships = getMemberships().filter(m => m.sanId === sanId);
-  const usedTurns = memberships
-    .map(m => m.turno)
-    .filter(t => t !== undefined && t !== null);
-
-  const available = [];
-  for (let i = 1; i <= maxMiembros; i++) {
-    if (!usedTurns.includes(i)) {
-      available.push(i);
-    }
-  }
-
-  if (available.length === 0) return null;
-  const randomIndex = Math.floor(Math.random() * available.length);
-  return available[randomIndex];
-}
+window.recargarSanes = recargar;
 
 async function init() {
-  fixMissingTurns();
-  limpiarMembresiasHuerfanas();
-
   const session = await getCurrentSession();
   if (!session || !session.user) {
     window.location.href = '/index.html';
@@ -115,12 +85,11 @@ async function init() {
   }
   window.CSLoader?.hide();
 
-  const user = session.user;
-  userNameEl.textContent = `${user.nombre} ${user.apellido}`;
-  userAvatarEl.textContent = user.nombre.charAt(0).toUpperCase();
+  usuario = session.user;
+  userNameEl.textContent = `${usuario.nombre} ${usuario.apellido}`;
+  userAvatarEl.textContent = usuario.nombre.charAt(0).toUpperCase();
 
-  renderAvailableSanes(user.id);
-  renderMySanes(user.id);
+  await recargar();
 }
 
 btnLogout?.addEventListener('click', async () => {
@@ -128,13 +97,14 @@ btnLogout?.addEventListener('click', async () => {
   window.location.href = '/index.html';
 });
 
-function renderAvailableSanes(userId) {
-  const sanes = getSanes().filter(s => s.estado === 'abierto' && (s.miembros || 0) < s.maxMiembros);
-  const myMemberships = getMemberships().filter(m => m.userId === userId);
-  const alreadyJoined = myMemberships.map(m => m.sanId);
-  const yaEstaEnAlgunSan = myMemberships.length > 0;
+// Al volver a la app (otra pestaña, otra app) se refrescan los cupos
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && usuario) recargar();
+});
 
-  if (sanes.length === 0) {
+// ========== Listas ==========
+function renderAvailableSanes() {
+  if (abiertos.length === 0) {
     availableSanesContainer.innerHTML = `
       <div class="empty-state">
         <p>No hay ciclos abiertos en este momento</p>
@@ -143,30 +113,33 @@ function renderAvailableSanes(userId) {
     return;
   }
 
-  availableSanesContainer.innerHTML = sanes.map(san => {
+  const alreadyJoined = misMembresias.map(m => m.san_id);
+  const enCicloActivo = misMembresias.some(m => m.cuotas_pagadas < m.sanes.max_miembros);
+
+  availableSanesContainer.innerHTML = abiertos.map(san => {
     const yaEsta = alreadyJoined.includes(san.id);
-    const cupos = san.maxMiembros - (san.miembros || 0);
-    const cuotaSemanal = san.monto / san.maxMiembros;
+    const cupos = san.max_miembros - san.miembros;
 
     let boton = '';
     if (yaEsta) {
       boton = `<button class="btn-join" disabled>Ya estás unido</button>`;
-    } else if (yaEstaEnAlgunSan) {
+    } else if (enCicloActivo) {
       boton = `<button class="btn-join" disabled>Ya estás en otro San</button>`;
     } else {
-      boton = `<button class="btn-join" onclick="abrirModalUnirse('${san.id}')">Unirme</button>`;
+      boton = `<button class="btn-join" onclick="abrirModalUnirse('${esc(san.id)}')">Unirme</button>`;
     }
 
     return `
       <div class="san-card">
         <div class="san-card-header">
-          <span class="san-tipo ${san.tipo}">${san.tipo === 'rapido' ? 'Rápido' : 'Lento'}</span>
-          <span class="san-estado">${san.miembros || 0}/${san.maxMiembros}</span>
+          <span class="san-tipo ${esc(san.tipo)}">${san.tipo === 'rapido' ? 'Rápido' : 'Lento'}</span>
+          <span class="san-estado">${san.miembros}/${san.max_miembros}</span>
         </div>
-        <div class="san-monto">${formatMoney(san.monto).replace('Bs ', '')} <span>Bs</span></div>
-        <div class="san-info">Cuota semanal: ${formatMoney(cuotaSemanal)} • ${cupos} cupos</div>
+        <div class="san-monto">${numero(san.monto)} <span>${simbolo(san.moneda)}</span></div>
+        <div class="san-info">Cuota semanal: ${formatoMonto(san.moneda, cuotaDe(san))} • ${cupos} cupos</div>
+        ${san.moneda === 'USD' ? '<div class="san-info">Se paga en bolívares a la tasa BCV del día</div>' : ''}
         <div class="san-progress">
-          <div class="san-progress-bar" style="width:${((san.miembros || 0) / san.maxMiembros) * 100}%"></div>
+          <div class="san-progress-bar" style="width:${(san.miembros / san.max_miembros) * 100}%"></div>
         </div>
         ${boton}
       </div>
@@ -174,11 +147,8 @@ function renderAvailableSanes(userId) {
   }).join('');
 }
 
-function renderMySanes(userId) {
-  const myMemberships = getMemberships().filter(m => m.userId === userId);
-  const sanes = getSanes();
-
-  if (myMemberships.length === 0) {
+function renderMySanes() {
+  if (misMembresias.length === 0) {
     mySanesContainer.innerHTML = `
       <div class="empty-state">
         <p>Aún no te has unido a ningún ciclo</p>
@@ -187,45 +157,49 @@ function renderMySanes(userId) {
     return;
   }
 
-  mySanesContainer.innerHTML = myMemberships.map(mem => {
-    const san = sanes.find(s => s.id === mem.sanId);
-    if (!san) return '';
-
-    const cuotaSemanal = san.monto / san.maxMiembros;
-    const puedeRetirarse = san.estado !== 'activo';
+  mySanesContainer.innerHTML = misMembresias.map(mem => {
+    const san = mem.sanes;
+    const puedeRetirarse = san.estado === 'abierto';   // una vez activo, nadie sale
+    const primerPago = san.fecha_inicio ? fechaCorta(san.fecha_inicio) : '';
 
     return `
       <div class="my-san-card">
         <div class="my-san-header">
           <div>
-            <div style="font-weight:700;">${san.nombre}</div>
+            <div style="font-weight:700;">${esc(san.nombre)}</div>
             <div style="font-size:0.8rem; color:#94a3b8;">
-              ${san.tipo === 'rapido' ? 'Rápido' : 'Lento'} • Recibes ${formatMoney(san.monto)}
+              ${san.tipo === 'rapido' ? 'Rápido' : 'Lento'} • Recibes ${formatoMonto(san.moneda, san.monto)}
             </div>
           </div>
-          <div class="turno-badge">Turno ${mem.turno || '?'}</div>
+          <div class="turno-badge">Turno ${Number(mem.turno) || '?'}</div>
         </div>
         <div class="my-san-details">
           <div>
             <div class="detail-label">Cuota semanal</div>
-            <div class="detail-value">${formatMoney(cuotaSemanal)}</div>
+            <div class="detail-value">${formatoMonto(san.moneda, cuotaDe(san))}</div>
           </div>
           <div>
             <div class="detail-label">Comisión</div>
-            <div class="detail-value">${mem.comisionTipo === 'fraccionada' ? 'Fraccionada' : 'De una vez'}</div>
+            <div class="detail-value">${mem.comision_tipo === 'fraccionada' ? 'Fraccionada' : 'De una vez'}</div>
           </div>
           <div>
             <div class="detail-label">Estado</div>
-            <div class="detail-value">${san.estado}</div>
+            <div class="detail-value">${esc(estadoTexto(san))}</div>
           </div>
           <div>
             <div class="detail-label">Participantes</div>
-            <div class="detail-value">${san.miembros || 0}/${san.maxMiembros}</div>
+            <div class="detail-value">${san.miembros}/${san.max_miembros}</div>
           </div>
+          ${primerPago ? `
+          <div>
+            <div class="detail-label">Primer pago</div>
+            <div class="detail-value">${esc(primerPago)}</div>
+          </div>` : ''}
         </div>
+        ${san.moneda === 'USD' ? '<div style="font-size:0.8rem;color:#94a3b8;margin-top:0.6rem;">Se paga en bolívares a la tasa BCV del día. El monto y los datos de pago se muestran 3 días antes de cada fecha de pago.</div>' : ''}
 
         ${puedeRetirarse ? `
-          <button class="btn-retirarme" onclick="retirarmeDelSan('${mem.id}', '${san.id}')">
+          <button class="btn-retirarme" onclick="retirarmeDelSan('${esc(san.id)}')">
             Retirarme del San
           </button>
         ` : ''}
@@ -234,13 +208,47 @@ function renderMySanes(userId) {
   }).join('');
 }
 
+// ========== Avisos ==========
+function mostrarAvisoApp(texto, boton) {
+  document.getElementById('modal-aviso')?.remove();
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="modal-aviso" class="modal-overlay active">
+      <div class="modal-backdrop" onclick="document.getElementById('modal-aviso').remove()"></div>
+      <div class="modal-container">
+        <div class="modal-content" style="max-width:340px;text-align:center;padding:2rem 1.5rem;">
+          <p id="aviso-texto" style="margin-bottom:1.25rem;"></p>
+          <button id="aviso-ok" class="btn-accent">Entendido</button>
+        </div>
+      </div>
+    </div>`);
+  document.getElementById('aviso-texto').textContent = texto;   // texto plano, nunca HTML
+  document.getElementById('aviso-ok').onclick = () => document.getElementById('modal-aviso').remove();
+}
+
+function avisoPerfilIncompleto() {
+  document.getElementById('modal-aviso')?.remove();
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="modal-aviso" class="modal-overlay active">
+      <div class="modal-backdrop" onclick="document.getElementById('modal-aviso').remove()"></div>
+      <div class="modal-container">
+        <div class="modal-content" style="max-width:360px; text-align:center; padding:2rem 1.5rem;">
+          <h3 style="font-size:1.15rem; font-weight:700; margin-bottom:0.75rem;">Completa tu perfil</h3>
+          <p style="color:#94a3b8; font-size:0.95rem; margin-bottom:1.5rem;">
+            Antes de unirte a un San debes registrar tu <strong>correo</strong> y tu <strong>dirección</strong> en Perfil.
+          </p>
+          <button class="btn-accent" onclick="window.location.href='perfil.html'">Ir a Perfil</button>
+        </div>
+      </div>
+    </div>`);
+}
+
 // ========== Modal Unirse ==========
-window.abrirModalUnirse = function(sanId) {
-  const san = getSanes().find(s => s.id === sanId);
+window.abrirModalUnirse = function (sanId) {
+  const san = abiertos.find(s => s.id === sanId);
   if (!san) return;
 
-  const cuotaSemanal = san.monto / san.maxMiembros;
-  const comisionPorCuota = san.comisionFraccionada / san.maxMiembros;
+  const cuota = cuotaDe(san);
+  const comisionPorCuota = Math.round((san.comision_fraccionada / san.max_miembros) * 100) / 100;
 
   const html = `
     <div id="modal-unirse" class="modal-overlay active">
@@ -248,24 +256,25 @@ window.abrirModalUnirse = function(sanId) {
       <div class="modal-container">
         <div class="modal-content" style="max-width:440px;">
           <button class="modal-close" onclick="cerrarModalUnirse()">×</button>
-          
+
           <div style="padding:1.5rem;">
-            <h2 style="font-size:1.3rem; font-weight:700; margin-bottom:0.3rem;">Unirse a ${san.nombre}</h2>
+            <h2 style="font-size:1.3rem; font-weight:700; margin-bottom:0.3rem;">Unirse a ${esc(san.nombre)}</h2>
             <p style="color:#94a3b8; margin-bottom:1.25rem;">
-              Monto que recibirás: <strong>${formatMoney(san.monto)}</strong><br>
-              Cuota semanal: <strong>${formatMoney(cuotaSemanal)}</strong>
+              Monto que recibirás: <strong>${formatoMonto(san.moneda, san.monto)}</strong><br>
+              Cuota semanal: <strong>${formatoMonto(san.moneda, cuota)}</strong>
+              ${san.moneda === 'USD' ? '<br><span style="font-size:0.85rem;">Se paga en bolívares a la tasa BCV del día.</span>' : ''}
             </p>
 
             <p style="font-size:0.95rem; margin-bottom:1rem; font-weight:500;">¿Cómo prefieres pagar la comisión?</p>
 
             <div style="display:flex; flex-direction:column; gap:0.75rem; margin-bottom:1.25rem;">
-              
+
               <label style="display:flex; align-items:flex-start; gap:0.85rem; background:#020617; border:2px solid #0ea5e9; border-radius:1rem; padding:1.1rem; cursor:pointer;">
                 <input type="radio" name="comision" value="fraccionada" checked style="margin-top:0.2rem; accent-color:#0ea5e9;">
                 <div>
                   <div style="font-weight:700; font-size:1.05rem;">Fraccionada (15%)</div>
                   <div style="font-size:1.25rem; font-weight:700; color:#38bdf8; margin:0.25rem 0;">
-                    ${formatMoney(comisionPorCuota)}
+                    ${formatoMonto(san.moneda, comisionPorCuota)}
                   </div>
                   <div style="font-size:0.85rem; color:#94a3b8;">Se suma a cada cuota semanal</div>
                 </div>
@@ -276,7 +285,7 @@ window.abrirModalUnirse = function(sanId) {
                 <div>
                   <div style="font-weight:700; font-size:1.05rem;">De una sola vez (13%)</div>
                   <div style="font-size:1.25rem; font-weight:700; color:#34d399; margin:0.25rem 0;">
-                    ${formatMoney(san.comisionUnica)}
+                    ${formatoMonto(san.moneda, san.comision_unica)}
                   </div>
                   <div style="font-size:0.85rem; color:#94a3b8;">Se paga completo solo en la primera cuota</div>
                 </div>
@@ -290,7 +299,7 @@ window.abrirModalUnirse = function(sanId) {
               </div>
             </div>
 
-            <button class="btn-accent" style="width:100%; padding:0.95rem;" onclick="confirmarUnirse('${san.id}')">
+            <button id="btn-confirmar-unirse" class="btn-accent" style="width:100%; padding:0.95rem;" onclick="confirmarUnirse('${esc(san.id)}')">
               Confirmar y unirme
             </button>
           </div>
@@ -302,136 +311,45 @@ window.abrirModalUnirse = function(sanId) {
   document.body.insertAdjacentHTML('beforeend', html);
 };
 
-window.cerrarModalUnirse = function() {
-  const modal = document.getElementById('modal-unirse');
-  if (modal) modal.remove();
+window.cerrarModalUnirse = function () {
+  document.getElementById('modal-unirse')?.remove();
 };
 
-window.confirmarUnirse = function(sanId) {
-  const sanes = getSanes();
-  const san = sanes.find(s => s.id === sanId);
-  if (!san) return;
+window.confirmarUnirse = async function (sanId) {
+  const radio = document.querySelector('input[name="comision"]:checked');
+  const boton = document.getElementById('btn-confirmar-unirse');
+  if (!radio) return mostrarAvisoApp(MENSAJES.COMISION_INVALIDA);
+  if (boton) boton.disabled = true;
 
-  const currentUser = JSON.parse(localStorage.getItem('ciclosan_current_user'));
+  try {
+    const { data: membershipId, error } = await supabase.rpc('unirse_san', {
+      p_san: sanId, p_comision_tipo: radio.value
+    });
+    if (error) throw error;
 
-  // Usuario eliminado / bloqueado
-  if (currentUser.bloqueado || currentUser.eliminado) {
-    mostrarAvisoApp('Tu cuenta no puede unirse a Sanes. Contacta soporte.');
-    return;
+    // El turno lo asigna el servidor al azar: se lee de vuelta
+    const { data: mem } = await supabase.from('memberships')
+      .select('turno').eq('id', membershipId).maybeSingle();
+    const san = abiertos.find(s => s.id === sanId);
+
+    cerrarModalUnirse();
+    mostrarRuletaTurno(Number(mem?.turno) || 1, san ? san.max_miembros : 10);
+  } catch (error) {
+    const codigo = codigoError(error);
+    cerrarModalUnirse();
+    if (codigo === 'PERFIL_INCOMPLETO') {
+      avisoPerfilIncompleto();
+    } else {
+      mostrarAvisoApp(MENSAJES[codigo] || MENSAJE_GENERAL);
+      recargar();   // los cupos pudieron cambiar
+    }
   }
-
-  // Perfil incompleto: correo + dirección obligatorios
-  const dir = currentUser.direccion || {};
-  const perfilOk = !!(currentUser.email && dir.estado && dir.municipio);
-  if (!perfilOk) {
-    const html = `
-      <div id="modal-aviso" class="modal-overlay active">
-        <div class="modal-backdrop" onclick="document.getElementById('modal-aviso').remove()"></div>
-        <div class="modal-container">
-          <div class="modal-content" style="max-width:360px; text-align:center; padding:2rem 1.5rem;">
-            <h3 style="font-size:1.15rem; font-weight:700; margin-bottom:0.75rem;">Completa tu perfil</h3>
-            <p style="color:#94a3b8; font-size:0.95rem; margin-bottom:1.5rem;">
-              Antes de unirte a un San debes registrar tu <strong>correo</strong> y tu <strong>dirección</strong> en Perfil.
-            </p>
-            <button class="btn-accent" onclick="window.location.href='perfil.html'">Ir a Perfil</button>
-          </div>
-        </div>
-      </div>`;
-    document.body.insertAdjacentHTML('beforeend', html);
-    return;
-  }
-
-  const yaEstaEnOtro = getMemberships().some(m => m.userId === currentUser.id);
-  if (yaEstaEnOtro) {
-    const html = `
-      <div id="modal-aviso" class="modal-overlay active">
-        <div class="modal-backdrop" onclick="document.getElementById('modal-aviso').remove()"></div>
-        <div class="modal-container">
-          <div class="modal-content" style="max-width:360px; text-align:center; padding:2rem 1.5rem;">
-            <h3 style="font-size:1.15rem; font-weight:700; margin-bottom:0.75rem;">Ya estás en un San</h3>
-            <p style="color:#94a3b8; font-size:0.95rem; margin-bottom:1.5rem;">
-              Solo puedes participar en un San a la vez.
-            </p>
-            <button class="btn-accent" onclick="document.getElementById('modal-aviso').remove()">Entendido</button>
-          </div>
-        </div>
-      </div>
-    `;
-    document.body.insertAdjacentHTML('beforeend', html);
-    return;
-  }
-
-  const comisionTipo = document.querySelector('input[name="comision"]:checked').value;
-  const comisionMonto = comisionTipo === 'fraccionada' 
-    ? san.comisionFraccionada 
-    : san.comisionUnica;
-
-  const turno = assignRandomTurn(sanId, san.maxMiembros);
-
-  if (!turno) {
-    const html = `
-      <div id="modal-aviso" class="modal-overlay active">
-        <div class="modal-backdrop" onclick="document.getElementById('modal-aviso').remove()"></div>
-        <div class="modal-container">
-          <div class="modal-content" style="max-width:360px; text-align:center; padding:2rem 1.5rem;">
-            <h3 style="font-size:1.15rem; font-weight:700; margin-bottom:0.75rem;">San lleno</h3>
-            <p style="color:#94a3b8; font-size:0.95rem; margin-bottom:1.5rem;">
-              Este San ya no tiene cupos disponibles.
-            </p>
-            <button class="btn-accent" onclick="document.getElementById('modal-aviso').remove()">Entendido</button>
-          </div>
-        </div>
-      </div>
-    `;
-    document.body.insertAdjacentHTML('beforeend', html);
-    return;
-  }
-
-  const memberships = getMemberships();
-  memberships.push({
-    id: csUid(),
-    userId: currentUser.id,
-    sanId: san.id,
-    turno: turno,
-    comisionTipo,
-    comisionMonto,
-    cuotasPagadas: 0,
-    joinedAt: new Date().toISOString()
-  });
-  saveMemberships(memberships);
-
-  san.miembros = (san.miembros || 0) + 1;
-
-  // Al llenarse: se clona, pero NO se activa solo (lo activa el Admin)
-  if (san.miembros >= san.maxMiembros) {
-    san.lleno = true;
-
-    const nuevoSan = {
-      id: csUid() + '-auto',
-      nombre: san.nombre,
-      tipo: san.tipo,
-      monto: san.monto,
-      maxMiembros: san.maxMiembros,
-      miembros: 0,
-      estado: 'abierto',
-      comisionFraccionada: san.comisionFraccionada,
-      comisionUnica: san.comisionUnica,
-      createdAt: new Date().toISOString(),
-      esCopia: true
-    };
-
-    sanes.unshift(nuevoSan);
-  }
-
-  saveSanes(sanes);
-
-  cerrarModalUnirse();
-  mostrarRuletaTurno(turno, san.maxMiembros);
 };
 
-// Retirarse del San
-window.retirarmeDelSan = function(membershipId, sanId) {
-  const html = `
+// ========== Retirarse (solo mientras el San no está activo) ==========
+window.retirarmeDelSan = function (sanId) {
+  document.getElementById('modal-retirar')?.remove();
+  document.body.insertAdjacentHTML('beforeend', `
     <div id="modal-retirar" class="modal-overlay active">
       <div class="modal-backdrop" onclick="document.getElementById('modal-retirar').remove()"></div>
       <div class="modal-container">
@@ -439,40 +357,32 @@ window.retirarmeDelSan = function(membershipId, sanId) {
           <h3 style="font-size:1.15rem; font-weight:700; margin-bottom:0.75rem;">¿Retirarte de este San?</h3>
           <p style="color:#94a3b8; font-size:0.95rem; margin-bottom:1.5rem;">
             Si te retiras, perderás tu número de turno y podrás unirte a otro San.
+            Solo puedes retirarte mientras el San no haya comenzado.
           </p>
           <div style="display:flex; gap:0.75rem;">
             <button class="btn-logout" style="flex:1;" onclick="document.getElementById('modal-retirar').remove()">Cancelar</button>
-            <button class="btn-admin" style="flex:1; background:#ef4444;" onclick="confirmarRetiro('${membershipId}', '${sanId}')">Sí, retirarme</button>
+            <button id="btn-confirmar-retiro" class="btn-admin" style="flex:1; background:#ef4444;" onclick="confirmarRetiro('${esc(sanId)}')">Sí, retirarme</button>
           </div>
         </div>
       </div>
-    </div>
-  `;
-  document.body.insertAdjacentHTML('beforeend', html);
+    </div>`);
 };
 
-window.confirmarRetiro = function(membershipId, sanId) {
-  let memberships = getMemberships().filter(m => m.id !== membershipId);
-  saveMemberships(memberships);
-
-  const sanes = getSanes();
-  const san = sanes.find(s => s.id === sanId);
-  if (san) {
-    san.miembros = Math.max(0, (san.miembros || 0) - 1);
-    if (san.estado === 'activo' && san.miembros < san.maxMiembros) {
-      san.estado = 'abierto';
-    }
-    saveSanes(sanes);
+window.confirmarRetiro = async function (sanId) {
+  const boton = document.getElementById('btn-confirmar-retiro');
+  if (boton) boton.disabled = true;
+  try {
+    const { error } = await supabase.rpc('salir_san', { p_san: sanId });
+    if (error) throw error;
+    document.getElementById('modal-retirar')?.remove();
+  } catch (error) {
+    document.getElementById('modal-retirar')?.remove();
+    mostrarAvisoApp(MENSAJES[codigoError(error)] || MENSAJE_GENERAL);
   }
-
-  document.getElementById('modal-retirar')?.remove();
-
-  const currentUser = JSON.parse(localStorage.getItem('ciclosan_current_user'));
-  renderAvailableSanes(currentUser.id);
-  renderMySanes(currentUser.id);
+  recargar();
 };
 
-// Ruleta
+// ========== Ruleta (animación; el número ya lo decidió el servidor) ==========
 function mostrarRuletaTurno(turnoFinal, max) {
   const html = `
     <div id="modal-ruleta" class="modal-overlay active">
@@ -480,14 +390,14 @@ function mostrarRuletaTurno(turnoFinal, max) {
       <div class="modal-container">
         <div class="modal-content" style="max-width:340px; text-align:center; padding:2rem 1.5rem;">
           <div style="font-size:0.95rem; color:#94a3b8; margin-bottom:1rem;">Asignando tu turno...</div>
-          
-          <div id="ruleta-numero" style="font-size:4.5rem; font-weight:800; color:#38bdf8; height:80px; display:flex; align-items:center; justify-content:center; margin-bottom:1.5rem;">
+
+          <div id="ruleta-numero" style="font-size:4.5rem; font-weight:800; color:#38bdf8; height:80px; display:flex; align-items:center; justify-content:center;">
             ?
           </div>
 
           <div style="font-size:1.1rem; font-weight:600; margin-bottom:0.5rem;">¡Tu número de turno es!</div>
           <div id="ruleta-resultado" style="font-size:2.8rem; font-weight:800; color:#10b981; opacity:0; transition:opacity 0.4s;">
-            ${turnoFinal}
+            ${Number(turnoFinal)}
           </div>
 
           <button id="btn-cerrar-ruleta" class="btn-accent" style="width:100%; margin-top:1.75rem; display:none;" onclick="cerrarRuleta()">
@@ -503,8 +413,7 @@ function mostrarRuletaTurno(turnoFinal, max) {
   const numeroEl = document.getElementById('ruleta-numero');
   let contador = 0;
   const intervalo = setInterval(() => {
-    const random = Math.floor(Math.random() * max) + 1;
-    numeroEl.textContent = random;
+    numeroEl.textContent = Math.floor(Math.random() * max) + 1;
     contador++;
 
     if (contador > 18) {
@@ -516,26 +425,9 @@ function mostrarRuletaTurno(turnoFinal, max) {
   }, 80);
 }
 
-window.cerrarRuleta = function() {
-  const modal = document.getElementById('modal-ruleta');
-  if (modal) modal.remove();
-
-  const currentUser = JSON.parse(localStorage.getItem('ciclosan_current_user'));
-  renderAvailableSanes(currentUser.id);
-  renderMySanes(currentUser.id);
+window.cerrarRuleta = function () {
+  document.getElementById('modal-ruleta')?.remove();
+  recargar();
 };
 
 init();
-function mostrarAvisoApp(msg) {
-  const html = `
-    <div id="modal-aviso" class="modal-overlay active">
-      <div class="modal-backdrop" onclick="document.getElementById('modal-aviso').remove()"></div>
-      <div class="modal-container">
-        <div class="modal-content" style="max-width:340px;text-align:center;padding:2rem 1.5rem;">
-          <p style="margin-bottom:1.25rem;">${msg}</p>
-          <button class="btn-accent" onclick="document.getElementById('modal-aviso').remove()">Entendido</button>
-        </div>
-      </div>
-    </div>`;
-  document.body.insertAdjacentHTML('beforeend', html);
-}
