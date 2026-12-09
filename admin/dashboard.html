@@ -24,7 +24,7 @@
       <img src="/icons/icon-192.png" alt="CicloSan" class="admin-logo-img" />
       <div>
         <div class="admin-title">CicloSan</div>
-        <span class="admin-badge">ADMIN</span> <span class="admin-badge" style="background:rgba(16,185,129,0.15);color:#34d399;">v0.1.0</span>
+        <span class="admin-badge">ADMIN</span> <span class="admin-badge" style="background:rgba(16,185,129,0.15);color:#34d399;">v0.3.5</span>
       </div>
     </div>
     <button id="btn-logout-admin" class="btn-logout-admin">Cerrar sesión</button>
@@ -159,22 +159,6 @@
         <div class="section-header"><h2>Ajustes del administrador</h2></div>
         <div class="perfil-card" style="background:#0f172a;border:1px solid #1e293b;border-radius:1rem;padding:1.25rem;max-width:480px;">
           <div class="form-group">
-            <label>Usuario</label>
-            <input type="text" id="admin-user-cfg" />
-          </div>
-          <div class="form-group">
-            <label>Correo</label>
-            <input type="email" id="admin-email-cfg" placeholder="para recuperar acceso" />
-          </div>
-          <div class="form-group">
-            <label>Clave actual</label>
-            <input type="password" id="admin-pass-actual" />
-          </div>
-          <div class="form-group">
-            <label>Nueva clave</label>
-            <input type="password" id="admin-pass-nueva" placeholder="Dejar vacío si no cambia" />
-          </div>
-          <div class="form-group">
             <label>Datos de pago (Pago Móvil)</label>
             <input type="text" id="admin-pago-banco" placeholder="Banco ej. 0105 Mercantil" />
           </div>
@@ -185,8 +169,20 @@
             <input type="text" id="admin-pago-telefono" placeholder="Teléfono" />
           </div>
           <button class="btn-admin" onclick="guardarAjustesAdmin()">Guardar ajustes</button>
+
+          <hr style="border:0;border-top:1px solid #1e293b;margin:1.5rem 0;" />
+
+          <div class="form-group">
+            <label>Tasa BCV (Bs por US$)</label>
+            <div id="tasa-actual-box" style="background:#020617;border:1px solid #1e293b;border-radius:0.75rem;padding:0.85rem;">Cargando…</div>
+          </div>
+          <div class="form-group">
+            <label for="tasa-manual">Cargar la tasa a mano (solo si la API falla)</label>
+            <input type="text" id="tasa-manual" inputmode="decimal" placeholder="Ej: 936,35" autocomplete="off" />
+            <button type="button" class="btn-admin" style="margin-top:0.6rem;background:#334155;" onclick="cargarTasaManual()">Cargar tasa</button>
+          </div>
         </div>
-        <p style="margin-top:1.25rem;color:#64748b;font-size:0.8rem;">CicloSan Admin · v0.1.0</p>
+        <p style="margin-top:1.25rem;color:#64748b;font-size:0.8rem;">CicloSan Admin · v0.3.5</p>
       </div>
 
   </main>
@@ -218,7 +214,15 @@
           </div>
 
           <div class="form-group">
-            <label for="san-monto">Monto de la cuota (Bs)</label>
+            <label for="san-moneda">Moneda del San</label>
+            <select id="san-moneda" class="form-select">
+              <option value="VES">Bolívares (Bs)</option>
+              <option value="USD">Dólares (US$) – se paga en Bs a tasa BCV</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="san-monto" id="san-monto-label">Monto del San (Bs) · lo que cobra cada turno</label>
             <input type="text" id="san-monto" required inputmode="decimal" placeholder="0,00" autocomplete="off" />
           </div>
 
@@ -233,6 +237,12 @@
             </div>
           </div>
 
+          <div class="commission-box" style="margin-bottom:0.75rem;">
+            <div class="commission-label">Cuota por persona (sin comisión)</div>
+            <div id="preview-cuota" class="commission-value">Bs 0,00</div>
+          </div>
+          <p id="san-moneda-nota" style="color:#94a3b8;font-size:0.85rem;margin-bottom:1rem;"></p>
+
           <button type="submit" class="btn-admin" id="btn-save-san">Crear San</button>
         </form>
       </div>
@@ -241,6 +251,7 @@
 
   <script type="module" src="js/admin-session.js"></script>
   <script src="js/admin.js"></script>
+  <script type="module" src="js/admin-sanes.js"></script>
   <script src="../js/navigation.js"></script>
 </body>
 </html>
