@@ -445,4 +445,4 @@ Al ejecutar un parche SQL: pegar completo en Supabase → SQL Editor → Run; el
 
 ---
 
-*Última actualización: base de datos de las partes 1 a 2b verificada (parches 1.3 a 1.8); parche 1.9 (orden de turnos) entregado; 3a-1 a 3a-3 probadas en pantalla por el dueño; 3a-3b (cambiar clave y correo del admin) y 3b (app del participante: ver sanes, unirse, retirarse) entregadas; v0.3.6; siguiente: probar 3b con una cuenta de participante, luego 3c (admin: Participantes) y 4a (foto de perfil).*_la ñ 
+*Última actualización: base de datos de las partes 1 a 2b verificada (parches 1.3 a 1.8); parche 1.9 (orden de turnos) entregado; 3a-1 a 3a-3 probadas en pantalla por el dueño; 3a-3b (cambiar clave y correo del admin) y 3b (app del participante: ver sanes, unirse, retirarse) entregadas; v0.3.6; siguiente: probar 3b con una cuenta de participante, luego 3c (admin: Participantes) y 4a (foto de perfil).*
