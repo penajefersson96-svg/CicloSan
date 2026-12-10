@@ -181,6 +181,14 @@
             <input type="text" id="tasa-manual" inputmode="decimal" placeholder="Ej: 936,35" autocomplete="off" />
             <button type="button" class="btn-admin" style="margin-top:0.6rem;background:#334155;" onclick="cargarTasaManual()">Cargar tasa</button>
           </div>
+
+          <hr style="border:0;border-top:1px solid #1e293b;margin:1.5rem 0;" />
+
+          <div class="form-group">
+            <label for="soporte-whatsapp">WhatsApp de soporte (lo ven quienes tengan la cuenta bloqueada)</label>
+            <input type="text" id="soporte-whatsapp" inputmode="tel" placeholder="Ej: 0424-2300131" autocomplete="off" />
+            <button type="button" class="btn-admin" style="margin-top:0.6rem;background:#334155;" onclick="guardarContactoSoporte()">Guardar contacto</button>
+          </div>
         </div>
         <div class="perfil-card" style="background:#0f172a;border:1px solid #1e293b;border-radius:1rem;padding:1.25rem;max-width:480px;margin-top:1.25rem;">
           <h3 style="font-size:1.05rem;font-weight:700;margin-bottom:0.25rem;">Seguridad de la cuenta</h3>
@@ -285,6 +293,7 @@
   <script type="module" src="js/admin-sanes.js"></script>
   <script type="module" src="js/admin-participantes.js"></script>
   <script type="module" src="js/admin-cuenta.js"></script>
+  <script type="module" src="js/admin-soporte.js"></script>
   <script src="../js/navigation.js"></script>
 </body>
 </html>

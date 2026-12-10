@@ -5,9 +5,9 @@
 // que el San se active) las aplica el servidor en unirse_san() y salir_san(). Esta pantalla
 // solo muestra los datos y traduce los errores.
 
-import { getCurrentSession, logout } from './auth.js';
+import { getCurrentSession, logout, obtenerSoporte } from './auth.js';
 import { supabase } from './supabase-client.js';
-import { esc, numero, formatoMonto, codigoError, fechaCorta } from './util.js';
+import { esc, numero, formatoMonto, codigoError, fechaCorta, telefonoLegible, enlaceWhatsapp } from './util.js';
 
 const userNameEl = document.getElementById('user-name');
 const userAvatarEl = document.getElementById('user-avatar');
@@ -98,8 +98,12 @@ btnLogout?.addEventListener('click', async () => {
 });
 
 // Al volver a la app (otra pestaña, otra app) se refrescan los cupos
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && usuario) recargar();
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !usuario) return;
+  // Si mientras tanto la cuenta se bloqueó o la sesión se cerró, se vuelve al inicio
+  const sesion = await getCurrentSession();
+  if (!sesion) { window.location.href = '/index.html'; return; }
+  recargar();
 });
 
 // ========== Listas ==========
@@ -225,6 +229,32 @@ function mostrarAvisoApp(texto, boton) {
   document.getElementById('aviso-ok').onclick = () => document.getElementById('modal-aviso').remove();
 }
 
+// Cuenta bloqueada (se bloqueó mientras la app estaba abierta): se explica y se ofrece contactar a soporte
+async function cuentaBloqueada() {
+  const wa = await obtenerSoporte();
+  const mensaje = `Hola, soy ${usuario.nombre} ${usuario.apellido} (documento ${usuario.cedula || ''}). ` +
+                  'Mi cuenta de CicloSan está bloqueada y quiero recuperarla.';
+  document.getElementById('modal-aviso')?.remove();
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="modal-aviso" class="modal-overlay active">
+      <div class="modal-backdrop"></div>
+      <div class="modal-container">
+        <div class="modal-content" style="max-width:360px; text-align:center; padding:2rem 1.5rem;">
+          <h3 style="font-size:1.15rem; font-weight:700; margin-bottom:0.75rem;">Tu cuenta está bloqueada</h3>
+          <p style="color:#94a3b8; font-size:0.95rem; margin-bottom:1.25rem;">
+            Para recuperarla, contacta a soporte${wa ? ': <strong>' + esc(telefonoLegible(wa)) + '</strong>' : '.'}
+          </p>
+          ${wa ? `<a class="btn-accent" style="display:block; text-decoration:none; margin-bottom:0.75rem;" href="${esc(enlaceWhatsapp(wa, mensaje))}" target="_blank" rel="noopener">Escribir por WhatsApp</a>` : ''}
+          <button id="bloqueada-ok" class="btn-logout" style="width:100%;">Cerrar sesión</button>
+        </div>
+      </div>
+    </div>`);
+  document.getElementById('bloqueada-ok').onclick = async () => {
+    await logout();
+    window.location.href = '/index.html';
+  };
+}
+
 function avisoPerfilIncompleto() {
   document.getElementById('modal-aviso')?.remove();
   document.body.insertAdjacentHTML('beforeend', `
@@ -339,6 +369,8 @@ window.confirmarUnirse = async function (sanId) {
     cerrarModalUnirse();
     if (codigo === 'PERFIL_INCOMPLETO') {
       avisoPerfilIncompleto();
+    } else if (codigo === 'CUENTA_NO_ACTIVA') {
+      cuentaBloqueada();
     } else {
       mostrarAvisoApp(MENSAJES[codigo] || MENSAJE_GENERAL);
       recargar();   // los cupos pudieron cambiar
@@ -377,6 +409,7 @@ window.confirmarRetiro = async function (sanId) {
     document.getElementById('modal-retirar')?.remove();
   } catch (error) {
     document.getElementById('modal-retirar')?.remove();
+    if (codigoError(error) === 'CUENTA_NO_ACTIVA') return cuentaBloqueada();
     mostrarAvisoApp(MENSAJES[codigoError(error)] || MENSAJE_GENERAL);
   }
   recargar();

@@ -8,6 +8,21 @@ import { supabase } from './supabase-client.js';
 const CACHE = 'ciclosan_current_user';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+import { telefonoLegible } from './util.js';
+
+// Número de soporte (público a propósito: lo necesita quien tiene la cuenta bloqueada)
+export async function obtenerSoporte() {
+  try {
+    const { data, error } = await supabase.rpc('contacto_soporte');
+    return error ? '' : String((data && data.whatsapp) || '');
+  } catch (_) { return ''; }
+}
+async function mensajeBloqueada() {
+  const wa = await obtenerSoporte();
+  return 'Tu cuenta está bloqueada. Para recuperarla, contacta a soporte' +
+         (wa ? ' por WhatsApp: ' + telefonoLegible(wa) : '') + '.';
+}
+
 function traducirError(error) {
   const m = String((error && (error.message || error.code)) || '').toLowerCase();
   if (m.includes('invalid login')) return 'Correo o contraseña incorrectos';
@@ -107,13 +122,18 @@ export async function login(identifier, password) {
   if (!EMAIL_RE.test(emailNorm)) throw new Error('Escribe el correo con el que te registraste');
 
   const { data, error } = await supabase.auth.signInWithPassword({ email: emailNorm, password });
-  if (error) throw new Error(traducirError(error));
+  if (error) {
+    // Supabase rechaza con "User is banned" a las cuentas bloqueadas o eliminadas
+    if (/banned/i.test(String(error.message || error.code || ''))) throw new Error(await mensajeBloqueada());
+    throw new Error(traducirError(error));
+  }
 
   const user = await cargarPerfil(data.user.id);
   if (!user || user.estado !== 'activo') {
+    const bloqueada = !!user && user.estado === 'bloqueado';
     await supabase.auth.signOut();
     localStorage.removeItem(CACHE);
-    throw new Error('Esta cuenta fue deshabilitada y no puede iniciar sesión');
+    throw new Error(bloqueada ? await mensajeBloqueada() : 'Esta cuenta fue deshabilitada y no puede iniciar sesión');
   }
   if (user.role === 'admin') {
     // scope local: no se cierra la sesión del panel de administración (es otra sesión)

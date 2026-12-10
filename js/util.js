@@ -29,3 +29,15 @@ export function fechaCorta(iso) {
   const p = String(iso || '').split('-');
   return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : '';
 }
+
+// '584242300131' → '0424-2300131' (números de Venezuela); otros se dejan como dígitos
+export function telefonoLegible(digitos) {
+  const n = String(digitos || '').replace(/\D/g, '');
+  return n.startsWith('58') && n.length === 12 ? '0' + n.slice(2, 5) + '-' + n.slice(5) : n;
+}
+
+// Enlace de WhatsApp con un mensaje ya escrito
+export function enlaceWhatsapp(digitos, texto) {
+  const n = String(digitos || '').replace(/\D/g, '');
+  return n ? 'https://wa.me/' + n + (texto ? '?text=' + encodeURIComponent(texto) : '') : '';
+}
