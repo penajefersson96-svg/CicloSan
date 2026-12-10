@@ -16,7 +16,8 @@ let usuarios = [];   // cuentas cargadas (sin administradores ni eliminadas)
 const MENSAJES = {
   NO_ADMIN: 'No tienes permisos de administrador.',
   NO_PERMITIDO: 'Esa cuenta no se puede modificar (es de administración, ya está eliminada o eres tú).',
-  NO_ENCONTRADO: 'No se encontró la cuenta.'
+  NO_ENCONTRADO: 'No se encontró la cuenta.',
+  EN_SAN_ACTIVO: 'No se puede bloquear ni eliminar a un participante mientras su San esté activo. Podrás hacerlo cuando el San termine.'
 };
 function mensajeError(error) {
   const m = String(error?.message || '').match(/[A-Z][A-Z_]{3,}/);
@@ -26,6 +27,11 @@ function mensajeError(error) {
 function fechaLarga(iso) {
   const d = new Date(iso);
   return isNaN(d) ? '—' : d.toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+function fechaHora(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? '—' : d.toLocaleString('es-VE', { timeZone: 'America/Caracas', day: '2-digit', month: '2-digit',
+                                                       year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 function sanPrincipal(u) {
   const ms = (u.memberships || []).filter(m => m.sanes);
@@ -104,10 +110,15 @@ window.verParticipanteCompleto = function (userId) {
   const mem = sanPrincipal(u);
   const san = mem ? mem.sanes : null;
   const dir = (u.direccion && typeof u.direccion === 'object') ? u.direccion : {};
-  const dirFilas = Object.entries(dir)
-    .filter(([, v]) => typeof v === 'string' && v.trim())
-    .map(([k, v]) => fila(k.charAt(0).toUpperCase() + k.slice(1), v)).join('');
+  const dirFilas = [['estado', 'Estado'], ['municipio', 'Municipio'], ['detalle', 'Dirección']]
+    .filter(([k]) => typeof dir[k] === 'string' && dir[k].trim())
+    .map(([k, etiqueta]) => fila(etiqueta, dir[k])).join('')
+    // "fecha" no es parte de la dirección: es el momento en que el participante la guardó
+    + (dir.fecha ? fila('Guardada el', fechaHora(dir.fecha)) : '');
   const bloqueado = u.estado === 'bloqueado';
+  // Con un San activo no se puede bloquear ni eliminar (el servidor también lo impide)
+  const enActivo = (u.memberships || []).some(m => m.sanes && m.sanes.estado === 'activo');
+  const estiloOff = 'opacity:0.45;cursor:not-allowed;';
 
   document.getElementById('modal-user-full')?.remove();
   document.body.insertAdjacentHTML('beforeend', `
@@ -142,9 +153,11 @@ window.verParticipanteCompleto = function (userId) {
 
             ${dirFilas ? `<div class="detail-section-title">Dirección</div><div class="detail-list">${dirFilas}</div>` : ''}
 
-            <div style="display:flex;gap:0.75rem;margin-top:1.5rem;">
-              <button class="btn-admin" style="flex:1;background:#334155;" onclick="bloquearParticipante('${esc(u.id)}', ${bloqueado ? 'false' : 'true'})">${bloqueado ? 'Desbloquear' : 'Bloquear'}</button>
-              <button class="btn-admin" style="flex:1;background:#ef4444;" onclick="eliminarParticipante('${esc(u.id)}')">Eliminar</button>
+            ${enActivo ? `<p style="color:#fbbf24;font-size:0.85rem;margin-top:1.25rem;line-height:1.4;">
+              Su San está activo: no se puede bloquear ni eliminar hasta que el San termine.</p>` : ''}
+            <div style="display:flex;gap:0.75rem;margin-top:${enActivo ? '0.75rem' : '1.5rem'};">
+              <button class="btn-admin" ${enActivo && !bloqueado ? 'disabled' : ''} style="flex:1;background:#334155;${enActivo && !bloqueado ? estiloOff : ''}" onclick="bloquearParticipante('${esc(u.id)}', ${bloqueado ? 'false' : 'true'})">${bloqueado ? 'Desbloquear' : 'Bloquear'}</button>
+              <button class="btn-admin" ${enActivo ? 'disabled' : ''} style="flex:1;background:#ef4444;${enActivo ? estiloOff : ''}" onclick="eliminarParticipante('${esc(u.id)}')">Eliminar</button>
             </div>
           </div>
         </div>
@@ -174,7 +187,9 @@ window.bloquearParticipante = function (userId, bloquear) {
     <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:0.75rem;text-align:center;">${bloquear ? '¿Bloquear' : '¿Desbloquear'} esta cuenta?</h3>
     <p id="acc-nombre" style="font-weight:600;text-align:center;margin-bottom:0.5rem;"></p>
     <p style="color:#94a3b8;font-size:0.9rem;text-align:center;margin-bottom:1.25rem;">
-      ${bloquear ? 'No podrá iniciar sesión mientras esté bloqueada. Su cupo y su historial se conservan.' : 'Podrá volver a iniciar sesión.'}
+      ${bloquear
+        ? 'No podrá iniciar sesión: verá que su cuenta está bloqueada y, para recuperarla, tendrá que contactarte. Si está en un San que aún no empezó, sale del San y su turno queda libre para otra persona.'
+        : 'Podrá volver a iniciar sesión. No recupera el lugar que dejó en un San.'}
     </p>
     <div style="display:flex;gap:0.75rem;">
       <button class="btn-logout" style="flex:1;" onclick="document.getElementById('modal-part-accion').remove()">Cancelar</button>
@@ -200,7 +215,7 @@ window.eliminarParticipante = function (userId) {
     <p id="acc-nombre" style="font-weight:600;text-align:center;margin-bottom:0.5rem;"></p>
     <p style="color:#94a3b8;font-size:0.85rem;margin-bottom:1rem;line-height:1.45;">
       La cuenta queda cerrada y su cédula en la lista negra: <strong>no podrá volver a registrarse</strong>.
-      Si está en un San que aún no empezó, su cupo se libera. Si el San ya está activo, su turno y su historial de pagos se conservan.
+      Si está en un San que aún no empezó, sale del San y su turno queda libre para otra persona. Si su San ya terminó, su historial de pagos se conserva.
     </p>
     <div class="form-group">
       <label for="acc-motivo">Motivo (obligatorio)</label>

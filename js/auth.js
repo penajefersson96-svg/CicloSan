@@ -11,6 +11,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 function traducirError(error) {
   const m = String((error && (error.message || error.code)) || '').toLowerCase();
   if (m.includes('invalid login')) return 'Correo o contraseña incorrectos';
+  if (m.includes('banned')) return 'Tu cuenta está bloqueada. Para recuperarla, contacta al administrador.';
+  if (m.includes('cedula_bloqueada')) return 'No se puede crear una cuenta con esa cédula. Si crees que es un error, contacta al administrador.';
+  if (m.includes('nombre_invalido')) return 'El nombre y el apellido no pueden llevar símbolos (< > & " ` { } \\).';
+  if (m.includes('pais_no_disponible')) return 'CicloSan todavía no está disponible en ese país.';
   if (m.includes('email not confirmed')) return 'Debes confirmar tu correo. Revisa tu bandeja de entrada (y spam).';
   if (m.includes('already registered') || m.includes('already been registered')) return 'Ya existe una cuenta con esos datos';
   if (m.includes('rate limit') || m.includes('too many') || m.includes('security purposes')) return 'Demasiados intentos. Espera unos minutos e intenta de nuevo.';
@@ -18,6 +22,8 @@ function traducirError(error) {
   if (m.includes('same password') || m.includes('different from the old')) return 'La nueva clave debe ser distinta a la actual';
   if (m.includes('failed to fetch') || m.includes('network')) return 'Sin conexión. Revisa tu internet e intenta de nuevo.';
   if (m.includes('bloqueado')) return 'Esta información está bloqueada. Pide al administrador que habilite la edición.';
+  if (m.includes('datos_invalidos')) return 'Hay símbolos que no se permiten (< > & " ` { } \\). Quítalos e intenta de nuevo.';
+  if (m.includes('datos_incompletos')) return 'Completa todos los campos';
   return 'Ocurrió un error. Intenta de nuevo.';
 }
 
@@ -186,8 +192,8 @@ export async function updateEmail(nuevo) {
   if (error) throw new Error(traducirError(error));
 }
 
-export async function saveDireccion({ estado, municipio, detalle }) {
-  const { error } = await supabase.rpc('guardar_direccion', { p_estado: estado, p_municipio: municipio, p_detalle: detalle });
+export async function saveDireccion({ estado, municipio, ciudad, detalle }) {
+  const { error } = await supabase.rpc('guardar_direccion', { p_estado: estado, p_municipio: municipio, p_ciudad: ciudad, p_detalle: detalle });
   if (error) throw new Error(traducirError(error));
 }
 
