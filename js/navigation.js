@@ -5,22 +5,22 @@
  * - Evita salir del preview / de la PWA de golpe
  */
 // ID único (UUID si hay contexto seguro, con respaldo para http local)
-window.csUid = function () {
+window.csUid = function() {
   try { if (crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
   return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 };
 
-(function () {
+(function() {
   const isAppShell = /\/(app|pagos|perfil)\.html/i.test(location.pathname) ||
     /\/(app|pagos|perfil)\.html/i.test(location.href);
-
+  
   // Estado base al entrar a la app
   if (isAppShell) {
     try {
       history.replaceState({ csApp: true, page: location.pathname }, '', location.href);
     } catch (e) {}
   }
-
+  
   function getActiveModals() {
     return Array.from(document.querySelectorAll('.modal-overlay.active, .modal-overlay'))
       .filter((el) => {
@@ -30,7 +30,7 @@ window.csUid = function () {
         return style.display !== 'none' && style.visibility !== 'hidden';
       });
   }
-
+  
   function closeTopModal() {
     const modals = getActiveModals();
     if (!modals.length) return false;
@@ -38,7 +38,7 @@ window.csUid = function () {
     top.remove();
     return true;
   }
-
+  
   // Cada vez que aparece un modal en el DOM, apilar un estado de historial
   const seen = new WeakSet();
   const obs = new MutationObserver((mutations) => {
@@ -57,14 +57,14 @@ window.csUid = function () {
       });
     }
   });
-
+  
   function startObserver() {
     if (!document.body) return;
     obs.observe(document.body, { childList: true, subtree: true });
   }
   if (document.body) startObserver();
   else document.addEventListener('DOMContentLoaded', startObserver);
-
+  
   // Cerrar modal con el botón X también sincroniza el historial
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('.modal-close, [data-close-modal]');
@@ -76,14 +76,14 @@ window.csUid = function () {
       }
     }, 0);
   }, true);
-
+  
   window.addEventListener('popstate', (e) => {
     // 1) Prioridad: cerrar modal
     if (closeTopModal()) {
       // si aún quedan modales, no hacer más
       return;
     }
-
+    
     // 2) Dentro del shell de la app: si no estamos en inicio, ir a app.html
     if (isAppShell) {
       const path = location.pathname || '';
@@ -101,3 +101,6 @@ window.csUid = function () {
     }
   });
 })();
+
+// Botón flotante de soporte (WhatsApp)
+import('/js/soporte-ui.js').catch(function() {});

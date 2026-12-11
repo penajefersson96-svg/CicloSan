@@ -46,6 +46,7 @@ document.getElementById('tab-register')?.addEventListener('click', () => setTime
 
 import { login, register, getCurrentSession, sendRecovery } from './auth.js';
 
+import { telefonoLegible, enlaceWhatsapp } from './util.js';
 const modal = document.getElementById('auth-modal');
 const backdrop = document.getElementById('auth-backdrop');
 const modalClose = document.getElementById('modal-close');
@@ -146,6 +147,39 @@ modalClose?.addEventListener('click', hideModal);
 tabLogin?.addEventListener('click', () => showModal('login'));
 tabRegister?.addEventListener('click', () => showModal('register'));
 
+// Cuenta bloqueada: ventana que se queda hasta cerrarla (el aviso normal desaparece a los segundos)
+function mostrarCuentaBloqueada(wa, identificador) {
+  document.getElementById('modal-bloqueada')?.remove();
+  const overlay = document.createElement('div');
+  overlay.id = 'modal-bloqueada';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.75);padding:1rem;';
+  const caja = document.createElement('div');
+  caja.style.cssText = 'max-width:360px;width:100%;background:#0f172a;border:1px solid #1e293b;border-radius:1rem;padding:1.75rem 1.5rem;text-align:center;color:#f1f5f9;';
+  const titulo = document.createElement('h3');
+  titulo.textContent = 'Tu cuenta está bloqueada';
+  titulo.style.cssText = 'font-size:1.15rem;font-weight:700;margin-bottom:0.75rem;';
+  const texto = document.createElement('p');
+  texto.textContent = 'Para recuperarla, contacta a soporte' + (wa ? ': ' + telefonoLegible(wa) : '.');
+  texto.style.cssText = 'color:#94a3b8;font-size:0.95rem;margin-bottom:1.25rem;';
+  caja.append(titulo, texto);
+  if (wa) {
+    const enlace = document.createElement('a');
+    enlace.href = enlaceWhatsapp(wa, 'Hola, mi cuenta de CicloSan (' + identificador + ') está bloqueada y quiero recuperarla.');
+    enlace.target = '_blank';
+    enlace.rel = 'noopener';
+    enlace.textContent = 'Escribir por WhatsApp';
+    enlace.style.cssText = 'display:block;background:#059669;color:#fff;font-weight:600;padding:0.85rem;border-radius:0.75rem;text-decoration:none;margin-bottom:0.75rem;';
+    caja.append(enlace);
+  }
+  const cerrar = document.createElement('button');
+  cerrar.textContent = 'Entendido';
+  cerrar.style.cssText = 'width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:0.75rem;padding:0.85rem;font-weight:600;cursor:pointer;';
+  cerrar.onclick = () => overlay.remove();
+  caja.append(cerrar);
+  overlay.append(caja);
+  document.body.append(overlay);
+}
+
 // LOGIN
 formLogin?.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -156,6 +190,7 @@ formLogin?.addEventListener('submit', async (e) => {
     showToast('¡Bienvenido de nuevo!');
     setTimeout(() => { window.location.href = '/app.html'; }, 700);
   } catch (err) {
+    if (err && err.cuentaBloqueada) { mostrarCuentaBloqueada(err.soporte, identifier); return; }
     showToast(err.message || 'Error al iniciar sesión', true);
   }
 });

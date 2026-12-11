@@ -38,3 +38,15 @@ window.adminListo = verificar().then((ok) => {
 supabase.auth.onAuthStateChange((evento) => {
   if (evento === 'SIGNED_OUT') window.location.replace('index.html');
 });
+
+// La versión mostrada sale del archivo VERSION del sitio (así siempre coincide con lo publicado)
+fetch('/VERSION', { cache: 'no-store' })
+  .then((r) => (r.ok ? r.text() : ''))
+  .then((t) => {
+    const v = (t || '').trim();
+    if (!/^\d+\.\d+\.\d+$/.test(v)) return;
+    document.querySelectorAll('[data-version]').forEach((el) => {
+      el.textContent = el.dataset.version === 'corta' ? 'v' + v : 'CicloSan Admin · v' + v;
+    });
+  })
+  .catch(() => { /* se queda con el texto de respaldo */ });

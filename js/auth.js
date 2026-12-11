@@ -17,10 +17,14 @@ export async function obtenerSoporte() {
     return error ? '' : String((data && data.whatsapp) || '');
   } catch (_) { return ''; }
 }
-async function mensajeBloqueada() {
+// Error de cuenta bloqueada: lleva el número de soporte para que la pantalla muestre el botón de WhatsApp
+async function errorBloqueada() {
   const wa = await obtenerSoporte();
-  return 'Tu cuenta está bloqueada. Para recuperarla, contacta a soporte' +
-         (wa ? ' por WhatsApp: ' + telefonoLegible(wa) : '') + '.';
+  const e = new Error('Tu cuenta está bloqueada. Para recuperarla, contacta a soporte' +
+                      (wa ? ' por WhatsApp: ' + telefonoLegible(wa) : '') + '.');
+  e.cuentaBloqueada = true;
+  e.soporte = wa;
+  return e;
 }
 
 function traducirError(error) {
@@ -124,7 +128,7 @@ export async function login(identifier, password) {
   const { data, error } = await supabase.auth.signInWithPassword({ email: emailNorm, password });
   if (error) {
     // Supabase rechaza con "User is banned" a las cuentas bloqueadas o eliminadas
-    if (/banned/i.test(String(error.message || error.code || ''))) throw new Error(await mensajeBloqueada());
+    if (/banned/i.test(String(error.message || error.code || ''))) throw await errorBloqueada();
     throw new Error(traducirError(error));
   }
 
@@ -133,7 +137,7 @@ export async function login(identifier, password) {
     const bloqueada = !!user && user.estado === 'bloqueado';
     await supabase.auth.signOut();
     localStorage.removeItem(CACHE);
-    throw new Error(bloqueada ? await mensajeBloqueada() : 'Esta cuenta fue deshabilitada y no puede iniciar sesión');
+    throw bloqueada ? await errorBloqueada() : new Error('Esta cuenta fue deshabilitada y no puede iniciar sesión');
   }
   if (user.role === 'admin') {
     // scope local: no se cierra la sesión del panel de administración (es otra sesión)
