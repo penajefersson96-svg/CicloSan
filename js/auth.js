@@ -43,7 +43,8 @@ function traducirError(error) {
   if (m.includes('bloqueado')) return 'Esta información está bloqueada. Pide al administrador que habilite la edición.';
   if (m.includes('datos_invalidos')) return 'Hay símbolos que no se permiten (< > & " ` { } \\). Quítalos e intenta de nuevo.';
   if (m.includes('datos_incompletos')) return 'Completa todos los campos';
-  return 'Ocurrió un error. Intenta de nuevo.';
+  const codigo = [error && error.status, error && error.code].filter(Boolean).join(' ');
+  return 'Ocurrió un error inesperado. Intenta de nuevo.' + (codigo ? ' (código: ' + codigo + ')' : '');
 }
 
 // Convierte la fila de la base de datos al formato que ya usa el resto de la app
