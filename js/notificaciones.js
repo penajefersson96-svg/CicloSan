@@ -5,9 +5,10 @@
 // campanita corta cuando llega uno nuevo. Todo el texto se inserta como texto, nunca como HTML.
 
 const LIMITE = 30;                       // avisos que se muestran
-const CLAVE_SONIDO = 'ciclosan_sonido';  // 'off' = silenciado
 
 // ---------- Sonido: campanita de dos notas, generada en el teléfono (no usa archivos) ----------
+// Las notificaciones no se pueden apagar desde la app: es importante que lleguen siempre.
+// (El volumen y el modo silencio del teléfono siguen mandando: eso no lo controla la app.)
 let ctx = null;
 function audio() {
   try {
@@ -22,12 +23,6 @@ function audio() {
 ['pointerdown', 'touchstart', 'keydown'].forEach((ev) =>
   window.addEventListener(ev, () => audio(), { once: true, passive: true }));
 
-export function sonidoActivado() {
-  try { return localStorage.getItem(CLAVE_SONIDO) !== 'off'; } catch (_) { return true; }
-}
-function guardarSonido(activo) {
-  try { localStorage.setItem(CLAVE_SONIDO, activo ? 'on' : 'off'); } catch (_) { /* sin almacenamiento */ }
-}
 function nota(c, frecuencia, t) {
   [[frecuencia, 0.22], [frecuencia * 2, 0.07]].forEach(([f, volumen]) => {   // tono + armónico = timbre de campana
     const osc = c.createOscillator();
@@ -148,13 +143,21 @@ export function montarCampana({ supabase, userId, antesDe }) {
     setTimeout(() => caja.remove(), 5000);
   }
 
+  // Mientras gira la ruleta del turno, el aviso espera: no debe revelar el número antes de que salga
+  function esperarRuleta(accion, intentos = 40) {
+    if (document.getElementById('modal-ruleta') && intentos > 0) {
+      setTimeout(() => esperarRuleta(accion, intentos - 1), 400);
+      return;
+    }
+    accion();
+  }
+
   function nueva(n) {
     if (!n || !n.id || items.has(n.id)) return;
     items.set(n.id, { leida: false, ...n });
     if (!n.leida) { noLeidas += 1; pintarGlobo(); }
     if (panel) pintarLista();
-    if (sonidoActivado()) reproducirCampanita();
-    emergente(n);
+    esperarRuleta(() => { reproducirCampanita(); emergente(n); });
   }
 
   // ----- panel -----
@@ -198,9 +201,9 @@ export function montarCampana({ supabase, userId, antesDe }) {
     const barra = el('div', 'display:flex;gap:0.5rem;padding:0.6rem 1rem;border-bottom:1px solid #1e293b;flex-wrap:wrap;');
     const estiloBtn = 'background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:0.6rem;padding:0.4rem 0.7rem;font-size:0.8rem;cursor:pointer;';
     const todas = el('button', estiloBtn, 'Marcar todas como leídas'); todas.type = 'button'; todas.onclick = marcarTodas;
-    const sonido = el('button', estiloBtn, sonidoActivado() ? 'Sonido: activado' : 'Sonido: silenciado'); sonido.type = 'button';
-    sonido.onclick = () => { const activo = !sonidoActivado(); guardarSonido(activo); sonido.textContent = activo ? 'Sonido: activado' : 'Sonido: silenciado'; if (activo) reproducirCampanita(); };
-    barra.append(todas, sonido);
+    const probar = el('button', estiloBtn, 'Probar sonido'); probar.type = 'button';
+    probar.onclick = () => reproducirCampanita();
+    barra.append(todas, probar);
 
     const lista = el('div', 'overflow-y:auto;');
     lista.id = 'campana-lista';
