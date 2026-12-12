@@ -104,3 +104,6 @@ window.csUid = function() {
 
 // Botón flotante de soporte (WhatsApp)
 import('/js/soporte-ui.js').catch(function() {});
+
+// Campana de notificaciones
+import('/js/notificaciones-init.js').catch(function() {});
