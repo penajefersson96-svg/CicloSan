@@ -1,43 +1,40 @@
-// Mora: porcentaje de la cuota semanal por cada día de atraso (desde el 2º día)
-const MORA_PCT_DIA = 0.05;
+// ========================================
+// CicloSan - Página de Pagos (conectada a Supabase)
+// ========================================
+// El monto, la mora, la tasa BCV, la ventana de 3 días y los datos de pago los calcula el
+// servidor (cuota_actual). Esta pantalla solo los muestra y envía el reporte con reportar_pago().
 
+import { getCurrentSession, logout } from './auth.js';
+import { supabase } from './supabase-client.js';
+import { esc, numero, formatoMonto, fechaCorta, codigoError } from './util.js';
 
-function diasHastaFecha(fechaStr) {
-  if (!fechaStr) return null;
-  const hoy = new Date();
-  hoy.setHours(0,0,0,0);
-  const f = new Date(fechaStr + (String(fechaStr).includes('T') ? '' : 'T12:00:00'));
-  f.setHours(0,0,0,0);
-  return Math.round((f - hoy) / 86400000);
-}
+const userNameEl = document.getElementById('user-name');
+const userAvatarEl = document.getElementById('user-avatar');
+const btnLogout = document.getElementById('btn-logout');
+const pagoActualContainer = document.getElementById('pago-actual');
 
-function ventanaPagoAbierta(san, cuotaNumero) {
-  if (!san || san.estado !== 'activo' || !san.fechaInicio) return false;
-  const n = cuotaNumero || 1;
-  const base = parseFechaVE(san.fechaInicio);
-  if (!base) return false;
-  const fechaCuota = new Date(base);
-  fechaCuota.setDate(base.getDate() + (n - 1) * 7);
-  const hoy = hoyVE();
-  const dias = Math.round((fechaCuota - hoy) / 86400000);
-  // Desde 3 días antes y sin límite después: la mora corre hasta que pague
-  return dias <= 3;
-}
+let usuario = null;
+let membresias = [];   // mis cupos, con los datos de cada San
+let pagos = [];        // mis reportes de pago
+let cuotaVigente = null; // respuesta de cuota_actual del cupo que se está mostrando
 
-function getAdminPagoData() {
-  try {
-    const cfg = JSON.parse(localStorage.getItem('ciclosan_admin_config') || '{}');
-    return {
-      banco: cfg.pagoBanco || '',
-      cedula: cfg.pagoCedula || '',
-      telefono: cfg.pagoTelefono || ''
-    };
-  } catch (e) {
-    return { banco: '', cedula: '', telefono: '' };
-  }
-}
+const MENSAJES = {
+  NO_AUTH: 'Tu sesión venció. Vuelve a iniciar sesión.',
+  CUENTA_NO_ACTIVA: 'Tu cuenta no puede reportar pagos. Contacta a soporte.',
+  DATOS_INCOMPLETOS: 'Por favor completa todos los campos.',
+  DATOS_INVALIDOS: 'Hay símbolos que no se permiten (< > & " ` { } \\). Quítalos e intenta de nuevo.',
+  FECHA_INVALIDA: 'La fecha del pago no puede ser futura.',
+  NO_ENCONTRADO: 'No se encontró tu cupo en el San.',
+  SAN_NO_ACTIVO: 'El San aún no está activo.',
+  CICLO_COMPLETADO: 'Ya pagaste todas tus cuotas.',
+  PAGO_PENDIENTE: 'Ya tienes un pago en revisión para esta cuota.',
+  FUERA_DE_VENTANA: 'Todavía no puedes reportar este pago: se habilita 3 días antes de la fecha.',
+  TASA_NO_DISPONIBLE: 'No hay tasa BCV disponible en este momento. Inténtalo más tarde o contacta a soporte.'
+};
+const MENSAJE_GENERAL = 'No se pudo completar la acción. Revisa tu conexión e inténtalo de nuevo.';
+const ETIQUETA_ESTADO = { abierto: 'Abierto', activo: 'Activo', terminado: 'Terminado' };
 
-
+// ---------- ayudantes ----------
 function formatBolivaresInput(value) {
   let numbers = String(value).replace(/\D/g, '');
   if (numbers === '') return '';
@@ -49,36 +46,238 @@ function parseBolivaresInput(formatted) {
   const cleaned = String(formatted).replace(/\./g, '').replace(',', '.');
   return parseFloat(cleaned) || 0;
 }
+// Las fechas del San son 'AAAA-MM-DD'; se calculan en UTC para que la zona horaria no las corra un día
+function sumarDias(iso, n) {
+  const [y, m, d] = String(iso).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+function fechaLarga(iso) {
+  const [y, m, d] = String(iso).split('-').map(Number);
+  if (!y) return '';
+  return new Intl.DateTimeFormat('es-VE', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    .format(new Date(Date.UTC(y, m - 1, d)));
+}
+function hoyCaracas() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
 
-// ========================================
-// CicloSan - Página de Pagos
-// ========================================
+// ---------- avisos ----------
+function mostrarAviso(texto) {
+  document.getElementById('modal-aviso')?.remove();
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="modal-aviso" class="modal-overlay active">
+      <div class="modal-backdrop" onclick="document.getElementById('modal-aviso').remove()"></div>
+      <div class="modal-container">
+        <div class="modal-content" style="max-width:340px; text-align:center; padding:2rem 1.5rem;">
+          <p id="aviso-texto" style="margin-bottom:1.5rem;"></p>
+          <button class="btn-accent" onclick="document.getElementById('modal-aviso').remove()">Entendido</button>
+        </div>
+      </div>
+    </div>`);
+  document.getElementById('aviso-texto').textContent = texto;   // texto plano, nunca HTML
+}
+function mensajeDeError(error) {
+  const m = String(error?.message || '');
+  if (error?.code === '23505' || /duplicate key|pagos_ref_uq/i.test(m)) {
+    if (/pagos_pend_uq/.test(m)) return MENSAJES.PAGO_PENDIENTE;
+    if (/pagos_cuota_uq/.test(m)) return 'Esa cuota ya está pagada.';
+    return 'Ese número de referencia ya fue reportado con ese banco. Revisa el número.';
+  }
+  return MENSAJES[codigoError(error)] || MENSAJE_GENERAL;
+}
 
-import { getCurrentSession, logout } from './auth.js';
+// ---------- carga de datos ----------
+async function cargar() {
+  const [mems, pgs] = await Promise.all([
+    supabase.from('memberships')
+      .select('id, san_id, turno, comision_tipo, comision_monto, cuotas_pagadas, cobro_recibido, joined_at, ' +
+              'sanes(id, nombre, tipo, monto, moneda, max_miembros, miembros, estado, fecha_inicio)')
+      .eq('user_id', usuario.id).order('joined_at', { ascending: false }),
+    supabase.from('pagos')
+      .select('id, membership_id, cuota_numero, estado, created_at')
+      .eq('user_id', usuario.id).order('created_at', { ascending: false })
+  ]);
+  if (mems.error) throw mems.error;
+  if (pgs.error) throw pgs.error;
+  membresias = (mems.data || []).filter(m => m.sanes);
+  pagos = pgs.data || [];
+}
 
-const userNameEl = document.getElementById('user-name');
-const userAvatarEl = document.getElementById('user-avatar');
-const btnLogout = document.getElementById('btn-logout');
-const pagoActualContainer = document.getElementById('pago-actual');
+function elegirMembresia() {
+  return membresias.find(m => m.sanes.estado !== 'terminado' && m.cuotas_pagadas < m.sanes.max_miembros) || membresias[0];
+}
 
-function formatMoney(amount) {
-  return 'Bs ' + Number(amount).toLocaleString('es-VE', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
+// ---------- piezas de la pantalla ----------
+function cajaEstado(titulo, detalle) {
+  return `
+    <div class="pago-monto-box">
+      <div class="pago-monto-label">${esc(titulo)}</div>
+      <div class="pago-monto-detalle">${esc(detalle)}</div>
+    </div>`;
+}
+
+function cajaMonto(c) {
+  const moneda = c.moneda;
+  // San en dólares fuera de la ventana: no se muestra monto ni datos de pago
+  if (moneda === 'USD' && !c.ventana_abierta) {
+    const d = Number(c.dias_para_ventana);
+    return cajaEstado('Tu próxima cuota',
+      `El monto y los datos de pago aparecen 3 días antes de la fecha de pago (${fechaCorta(c.fecha_cuota)})` +
+      (d > 0 ? ` · faltan ${d} ${d === 1 ? 'día' : 'días'}` : '') + '.');
+  }
+  const partes = [`Cuota: ${formatoMonto(moneda, c.cuota_base)}`];
+  if (Number(c.comision_cuota) > 0) partes.push(`Comisión: ${formatoMonto(moneda, c.comision_cuota)}`);
+  if (Number(c.dias_mora) > 0) {
+    partes.push(`Mora (${c.dias_mora} ${Number(c.dias_mora) === 1 ? 'día' : 'días'} × 5%): ${formatoMonto(moneda, c.mora_monto)}`);
+  } else if (Number(c.dias_atraso) === 1) {
+    partes.push('1 día de atraso (sin mora aún)');
+  }
+  const equivale = moneda === 'USD'
+    ? `<div class="pago-monto-detalle">Equivale a ${esc(formatoMonto('USD', c.total))} a la tasa BCV de Bs ${esc(numero(c.tasa))} por US$</div>` : '';
+  return `
+    <div class="pago-monto-box">
+      <div class="pago-monto-label">Debes pagar esta semana</div>
+      <div class="pago-monto-valor">${esc(formatoMonto('VES', c.total_bs))}</div>
+      ${equivale}
+      <div class="pago-monto-detalle">${partes.map(esc).join(' + ')}</div>
+    </div>`;
+}
+
+function botonDe(texto) {
+  return `<button class="btn-join" disabled style="width:100%; margin-top:1.25rem;">${esc(texto)}</button>`;
+}
+
+function generarCalendario(san, mem) {
+  const inicio = san.fecha_inicio;
+  const fechas = [];
+  for (let i = 0; i < san.max_miembros; i++) fechas.push(inicio ? sumarDias(inicio, i * 7) : null);
+  const cobro = fechas[mem.turno - 1];
+  let html = `
+    <div style="margin-top:1.75rem;">
+      <div class="calendario-resumen">
+        <div class="calendario-resumen-label">Tu fecha de cobro</div>
+        <div class="calendario-resumen-fecha">Turno ${Number(mem.turno)} · ${esc(cobro ? fechaLarga(cobro) : 'Pendiente de activación del San')}</div>
+      </div>
+      <div style="font-size:0.95rem; font-weight:600; margin:1.25rem 0 0.9rem; color:#94a3b8;">Calendario de cuotas</div>`;
+  fechas.forEach((f, idx) => {
+    const n = idx + 1;
+    const pagada = n <= mem.cuotas_pagadas;
+    const clase = pagada ? 'pagada' : (n === mem.turno ? 'mi-turno' : '');
+    const estado = pagada ? 'Pagada' : (n === mem.turno ? 'Tu cobro' : 'Pendiente');
+    html += `
+      <div class="calendario-item ${clase}">
+        <div class="calendario-izquierda">
+          <div class="calendario-cuota">Cuota ${n}</div>
+          <div class="calendario-fecha">${esc(f ? fechaCorta(f) : 'Por definir')}</div>
+        </div>
+        <div class="calendario-estado">${estado}</div>
+      </div>`;
   });
+  return html + '</div>';
 }
 
-function getSanes() {
-  return JSON.parse(localStorage.getItem('ciclosan_sanes') || '[]');
+async function renderPagos() {
+  if (!membresias.length) {
+    pagoActualContainer.innerHTML = `
+      <div class="empty-state">
+        <p>No estás unido a ningún San actualmente</p>
+        <p style="font-size:0.85rem; color:#64748b; margin-top:0.5rem;">Ve a Inicio para unirte a un ciclo disponible</p>
+      </div>`;
+    return;
+  }
+  const mem = elegirMembresia();
+  const san = mem.sanes;
+  const cuotasPagadas = mem.cuotas_pagadas || 0;
+  const cuotaNum = cuotasPagadas + 1;
+  const completo = san.estado === 'terminado' || cuotasPagadas >= san.max_miembros;
+  const misPagos = pagos.filter(p => p.membership_id === mem.id);
+  const pendiente = misPagos.find(p => p.estado === 'pendiente');
+  const ultimoDeEsta = misPagos.find(p => p.cuota_numero === cuotaNum);
+  const rechazado = !pendiente && ultimoDeEsta && ultimoDeEsta.estado === 'rechazado';
+
+  // Monto, mora, tasa, ventana y datos de pago: todo lo calcula el servidor
+  cuotaVigente = null;
+  if (san.estado === 'activo' && !completo) {
+    const { data, error } = await supabase.rpc('cuota_actual', { p_mem: mem.id });
+    if (error) throw error;
+    cuotaVigente = data && data.disponible ? data : null;
+  }
+  const c = cuotaVigente;
+
+  let caja, boton;
+  if (completo) {
+    caja = cajaEstado('Ciclo completado', 'Pagaste todas tus cuotas.');
+    boton = botonDe('Ciclo completado');
+  } else if (san.estado !== 'activo') {
+    caja = cajaEstado('Tu San aún no ha comenzado',
+      `Cuando el administrador lo active, aquí verás tu calendario, cuánto pagar y dónde. Participantes: ${san.miembros}/${san.max_miembros}.`);
+    boton = botonDe('El San aún no ha comenzado');
+  } else if (!c) {
+    caja = cajaEstado('Ciclo completado', 'Pagaste todas tus cuotas.');
+    boton = botonDe('Ciclo completado');
+  } else {
+    caja = cajaMonto(c);
+    if (pendiente) boton = botonDe('Pago en revisión');
+    else if (!c.ventana_abierta) boton = botonDe('Disponible 3 días antes del pago');
+    else boton = `<button class="btn-accent" style="width:100%; margin-top:1.25rem;" onclick="abrirModalReportarPago('${esc(mem.id)}')">Reportar pago</button>`;
+  }
+
+  let cuotasHtml = '';
+  for (let i = 1; i <= san.max_miembros; i++) {
+    let estado = 'pendiente', texto = 'Pendiente';
+    if (pendiente && pendiente.cuota_numero === i) { estado = 'revision'; texto = 'En revisión'; }
+    else if (mem.turno === i && mem.cobro_recibido) { estado = 'cobrado'; texto = 'Ya cobraste'; }
+    else if (i <= cuotasPagadas) { estado = 'pagada'; texto = 'Pagada'; }
+    else if (mem.turno === i) { estado = 'mi-turno'; texto = 'Tu cobro'; }
+    cuotasHtml += `<div class="cuota-item ${estado}"><div class="cuota-numero">Cuota ${i}</div><div class="cuota-estado">${texto}</div></div>`;
+  }
+
+  pagoActualContainer.innerHTML = `
+    <div class="pago-card">
+      <div class="pago-card-header">
+        <div>
+          <div class="pago-san-nombre">${esc(san.nombre)}</div>
+          <div class="pago-san-info">${san.tipo === 'rapido' ? 'Rápido' : 'Lento'} • Turno ${Number(mem.turno)}</div>
+        </div>
+        <div class="pago-estado ${esc(san.estado)}">${esc(ETIQUETA_ESTADO[san.estado] || san.estado)}</div>
+      </div>
+
+      ${caja}
+
+      <div style="margin-bottom:1.25rem;">
+        <div style="font-size:0.9rem; font-weight:600; margin-bottom:0.75rem; color:#94a3b8;">Estado de tus cuotas</div>
+        <div class="cuotas-grid">${cuotasHtml}</div>
+      </div>
+
+      <div class="pago-info-grid">
+        <div><div class="detail-label">Cuotas pagadas</div><div class="detail-value">${cuotasPagadas} de ${san.max_miembros}</div></div>
+        <div><div class="detail-label">Comisión</div><div class="detail-value">${mem.comision_tipo === 'fraccionada' ? 'Fraccionada' : 'De una vez'}</div></div>
+        <div><div class="detail-label">Recibirás</div><div class="detail-value">${esc(formatoMonto(san.moneda, san.monto))}</div></div>
+        <div><div class="detail-label">Participantes</div><div class="detail-value">${san.miembros}/${san.max_miembros}</div></div>
+      </div>
+      ${san.moneda === 'USD' ? '<div style="font-size:0.8rem;color:#94a3b8;margin-top:0.75rem;">Los pagos se hacen en bolívares a la tasa BCV del día.</div>' : ''}
+
+      ${generarCalendario(san, mem)}
+
+      ${rechazado ? '<div style="color:#fbbf24; font-size:0.9rem; margin-top:1.25rem;">Tu último reporte de esta cuota fue rechazado. Revisa los datos y repórtalo de nuevo.</div>' : ''}
+      ${boton}
+    </div>`;
 }
 
-function getMemberships() {
-  return JSON.parse(localStorage.getItem('ciclosan_memberships') || '[]');
+// ---------- arranque ----------
+async function recargar() {
+  try {
+    await cargar();
+    await renderPagos();
+  } catch (_) {
+    pagoActualContainer.innerHTML = `
+      <div class="empty-state">
+        <p>No se pudo cargar tu información.</p>
+        <button class="btn-accent" style="margin-top:1rem;" onclick="recargarPagos()">Reintentar</button>
+      </div>`;
+  }
 }
-
-function saveMemberships(memberships) {
-  localStorage.setItem('ciclosan_memberships', JSON.stringify(memberships));
-}
+window.recargarPagos = recargar;
 
 async function init() {
   const session = await getCurrentSession();
@@ -87,12 +286,10 @@ async function init() {
     return;
   }
   window.CSLoader?.hide();
-  
-  const user = session.user;
-  userNameEl.textContent = `${user.nombre} ${user.apellido}`;
-  userAvatarEl.textContent = user.nombre.charAt(0).toUpperCase();
-  
-  renderPagos(user.id);
+  usuario = session.user;
+  userNameEl.textContent = `${usuario.nombre} ${usuario.apellido}`;
+  userAvatarEl.textContent = usuario.nombre.charAt(0).toUpperCase();
+  await recargar();
 }
 
 btnLogout?.addEventListener('click', async () => {
@@ -100,381 +297,50 @@ btnLogout?.addEventListener('click', async () => {
   window.location.href = '/index.html';
 });
 
-function fechaEnVE(date) {
-  // Formatea en zona Venezuela
-  return date.toLocaleDateString('es-VE', {
-    timeZone: 'America/Caracas',
-    weekday: 'short',
-    day: '2-digit',
-    month: 'short'
-  });
-}
-
-function fechaLargaVE(date) {
-  return date.toLocaleDateString('es-VE', {
-    timeZone: 'America/Caracas',
-    weekday: 'long',
-    day: '2-digit',
-    month: 'long'
-  });
-}
-
-function parseFechaVE(fechaStr) {
-  // fechaStr YYYY-MM-DD interpretada como mediodía Caracas
-  if (!fechaStr) return null;
-  const [y, m, d] = String(fechaStr).split('-').map(Number);
-  // Caracas UTC-4: usamos Date.UTC noon + 4h offset approx via fixed local construction
-  return new Date(y, m - 1, d, 12, 0, 0);
-}
-
-function hoyVE() {
-  const now = new Date();
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Caracas',
-    year: 'numeric', month: '2-digit', day: '2-digit'
-  }).formatToParts(now);
-  const get = (t) => parts.find(p => p.type === t).value;
-  return new Date(Number(get('year')), Number(get('month')) - 1, Number(get('day')), 12, 0, 0);
-}
-
-function generarCalendario(san, mem, cuotasPagadas) {
-  const fechas = [];
-  const inicio = san.fechaInicio ? parseFechaVE(san.fechaInicio) : null;
-
-  for (let i = 0; i < san.maxMiembros; i++) {
-    if (inicio) {
-      const fecha = new Date(inicio);
-      fecha.setDate(inicio.getDate() + (i * 7));
-      fechas.push(fecha);
-    } else {
-      // Sin fecha de inicio aún: no inventar desde hoy
-      fechas.push(null);
-    }
-  }
-  
-  const fechaCobro = fechas[mem.turno - 1];
-  const fechaCobroStr = fechaCobro
-    ? fechaLargaVE(fechaCobro)
-    : 'Pendiente de activación del San';
-  
-  let html = `
-    <div style="margin-top:1.75rem;">
-      <!-- Resumen del cobro -->
-      <div class="calendario-resumen">
-        <div class="calendario-resumen-label">Tu fecha de cobro</div>
-        <div class="calendario-resumen-fecha">Turno ${mem.turno} · ${fechaCobroStr}</div>
-      </div>
-
-      <div style="font-size:0.95rem; font-weight:600; margin:1.25rem 0 0.9rem; color:#94a3b8;">
-        Calendario de cuotas
-      </div>
-  `;
-  
-  fechas.forEach((fecha, index) => {
-    const numeroCuota = index + 1;
-    const esMiTurno = numeroCuota === mem.turno;
-    const yaPagada = numeroCuota <= cuotasPagadas;
-    
-    let estadoTexto = 'Pendiente';
-    let clase = '';
-    
-    if (yaPagada) {
-      estadoTexto = 'Pagada';
-      clase = 'pagada';
-    } else if (esMiTurno) {
-      estadoTexto = 'Tu cobro';
-      clase = 'mi-turno';
-    }
-    
-    const fechaStr = fecha ? fechaEnVE(fecha) : 'Por definir';
-    
-    html += `
-      <div class="calendario-item ${clase}">
-        <div class="calendario-izquierda">
-          <div class="calendario-cuota">Cuota ${numeroCuota}</div>
-          <div class="calendario-fecha">${fechaStr}</div>
-        </div>
-        <div class="calendario-estado">${estadoTexto}</div>
-      </div>
-    `;
-  });
-  
-  html += `</div>`;
-  return html;
-}
-
-function renderPagos(userId) {
-  const memberships = getMemberships().filter(m => m.userId === userId);
-  const sanes = getSanes();
-  const reportes = JSON.parse(localStorage.getItem('ciclosan_pagos') || '[]');
-  
-  if (memberships.length === 0) {
-    pagoActualContainer.innerHTML = `
-      <div class="empty-state">
-        <p>No estás unido a ningún San actualmente</p>
-        <p style="font-size:0.85rem; color:#64748b; margin-top:0.5rem;">
-          Ve a Inicio para unirte a un ciclo disponible
-        </p>
-      </div>
-    `;
-    return;
-  }
-  
-  const mem = memberships[0];
-  const san = sanes.find(s => s.id === mem.sanId);
-  
-  if (!san) {
-    pagoActualContainer.innerHTML = `
-      <div class="empty-state">
-        <p>No se encontró información del San</p>
-      </div>
-    `;
-    return;
-  }
-  
-  const cuotaSemanal = san.monto / san.maxMiembros;
-  const comisionPorCuota = mem.comisionTipo === 'fraccionada' ?
-    mem.comisionMonto / san.maxMiembros :
-    0;
-  
-  // Monto a pagar esta semana
-  let montoEstaSemana = cuotaSemanal;
-  let detalleComision = '';
-  
-  if (mem.comisionTipo === 'fraccionada') {
-    montoEstaSemana += comisionPorCuota;
-    detalleComision = ` + Comisión: ${formatMoney(comisionPorCuota)}`;
-  } else if ((mem.cuotasPagadas || 0) === 0) {
-    montoEstaSemana += mem.comisionMonto;
-    detalleComision = ` + Comisión única: ${formatMoney(mem.comisionMonto)}`;
-  }
-  
-  // Reportes de este usuario
-  const misReportes = reportes.filter(r => r.membershipId === mem.id);
-  const cuotasPagadas = mem.cuotasPagadas || 0;
-  const cuotaActual = cuotasPagadas + 1;
-
-  // Solo reportes de la cuota actual (pendientes)
-  const reportePendienteActual = misReportes.find(r =>
-    r.estado === 'pendiente' && (r.cuotaNumero == null || r.cuotaNumero === cuotaActual)
-  );
-
-  // Mora automática
-  let moraMonto = 0;
-  let moraDetalle = '';
-  if (san.estado === 'activo' && san.fechaInicio && cuotaActual <= san.maxMiembros) {
-    const base = parseFechaVE(san.fechaInicio);
-    const fechaCuota = new Date(base);
-    fechaCuota.setDate(base.getDate() + (cuotaActual - 1) * 7);
-    // Si ya reportó el pago, la mora se congela en la fecha del reporte
-    let fechaRef = hoyVE();
-    if (reportePendienteActual && reportePendienteActual.createdAt) {
-      const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas', year: 'numeric', month: '2-digit', day: '2-digit' })
-        .format(new Date(reportePendienteActual.createdAt));
-      fechaRef = parseFechaVE(ymd);
-    }
-    const diasAtraso = Math.floor((fechaRef - fechaCuota) / 86400000);
-    // Reglas: día 1 de atraso sin cargo. Desde el día 2 se cobra MORA_PCT_DIA de la cuota
-    // por cada día de atraso (sin contar el primero) hasta que pague.
-    if (diasAtraso >= 2) {
-      const diasMora = diasAtraso - 1;
-      moraMonto = cuotaSemanal * MORA_PCT_DIA * diasMora;
-      moraDetalle = ` + Mora (${diasMora} ${diasMora === 1 ? 'día' : 'días'} × ${MORA_PCT_DIA * 100}%): ${formatMoney(moraMonto)}`;
-      montoEstaSemana += moraMonto;
-    } else if (diasAtraso === 1) {
-      moraDetalle = ' · 1 día de atraso (sin mora aún)';
-    }
-  }
-
-  // Generar lista de cuotas
-  let cuotasHtml = '';
-  for (let i = 1; i <= san.maxMiembros; i++) {
-    let estado = 'pendiente';
-    let texto = 'Pendiente';
-
-    const reporteDeEsta = misReportes.find(r => r.cuotaNumero === i);
-
-    if (i <= cuotasPagadas) {
-      estado = 'pagada';
-      texto = 'Pagada';
-    } else if (reporteDeEsta && reporteDeEsta.estado === 'pendiente') {
-      estado = 'revision';
-      texto = 'En revisión';
-    } else if (i === cuotaActual && reportePendienteActual && !reporteDeEsta) {
-      // reportes viejos sin cuotaNumero: solo aplicar a la cuota actual
-      estado = 'revision';
-      texto = 'En revisión';
-    } else if (mem.turno === i && (mem.cobroRecibido || false)) {
-      estado = 'cobrado';
-      texto = 'Ya cobraste';
-    } else if (mem.turno === i) {
-      estado = 'mi-turno';
-      texto = 'Tu cobro';
-    }
-
-    cuotasHtml += `
-      <div class="cuota-item ${estado}">
-        <div class="cuota-numero">Cuota ${i}</div>
-        <div class="cuota-estado">${texto}</div>
-      </div>
-    `;
-  }
-
-  // Botón de reportar — solo si el San está ACTIVO y dentro de ventana
-  let botonReportar = '';
-  const sanActivo = san.estado === 'activo' && !!san.fechaInicio;
-  const dentroDeVentana = sanActivo && ventanaPagoAbierta(san, cuotaActual);
-  const puedeReportar = sanActivo && dentroDeVentana && !reportePendienteActual && cuotasPagadas < san.maxMiembros;
-
-  if (reportePendienteActual) {
-    botonReportar = `
-      <button class="btn-join" disabled style="width:100%; margin-top:1.25rem;">
-        Pago en revisión
-      </button>
-    `;
-  } else if (cuotasPagadas >= san.maxMiembros) {
-    botonReportar = `
-      <button class="btn-join" disabled style="width:100%; margin-top:1.25rem;">
-        Ciclo completado
-      </button>
-    `;
-  } else if (!sanActivo) {
-    botonReportar = `
-      <button class="btn-join" disabled style="width:100%; margin-top:1.25rem;">
-        El San aún no ha comenzado
-      </button>
-    `;
-  } else if (!dentroDeVentana) {
-    botonReportar = `
-      <button class="btn-join" disabled style="width:100%; margin-top:1.25rem;">
-        Disponible 3 días antes del pago
-      </button>
-    `;
-  } else if (puedeReportar) {
-    botonReportar = `
-      <button class="btn-accent" style="width:100%; margin-top:1.25rem;"
-              onclick="abrirModalReportarPago('${mem.id}', ${montoEstaSemana}, ${cuotaActual})">
-        Reportar pago
-      </button>
-    `;
-  } else {
-    botonReportar = `
-      <button class="btn-join" disabled style="width:100%; margin-top:1.25rem;">
-        Esperando próxima cuota
-      </button>
-    `;
-  }
-
-  if (moraDetalle) {
-    detalleComision += moraDetalle;
-  }
-  
-  pagoActualContainer.innerHTML = `
-    <div class="pago-card">
-      <div class="pago-card-header">
-        <div>
-          <div class="pago-san-nombre">${san.nombre}</div>
-          <div class="pago-san-info">${san.tipo === 'rapido' ? 'Rápido' : 'Lento'} • Turno ${mem.turno}</div>
-        </div>
-        <div class="pago-estado ${san.estado}">${san.estado}</div>
-      </div>
-
-      <div class="pago-monto-box">
-        <div class="pago-monto-label">Debes pagar esta semana</div>
-        <div class="pago-monto-valor">${formatMoney(montoEstaSemana)}</div>
-        <div class="pago-monto-detalle">
-          Cuota: ${formatMoney(cuotaSemanal)}${detalleComision}
-        </div>
-      </div>
-
-      <!-- Lista de cuotas -->
-      <div style="margin-bottom:1.25rem;">
-        <div style="font-size:0.9rem; font-weight:600; margin-bottom:0.75rem; color:#94a3b8;">
-          Estado de tus cuotas
-        </div>
-        <div class="cuotas-grid">
-          ${cuotasHtml}
-        </div>
-      </div>
-
-      <div class="pago-info-grid">
-        <div>
-          <div class="detail-label">Cuotas pagadas</div>
-          <div class="detail-value">${cuotasPagadas} de ${san.maxMiembros}</div>
-        </div>
-        <div>
-          <div class="detail-label">Comisión</div>
-          <div class="detail-value">${mem.comisionTipo === 'fraccionada' ? 'Fraccionada' : 'De una vez'}</div>
-        </div>
-        <div>
-          <div class="detail-label">Recibirás</div>
-          <div class="detail-value">${formatMoney(san.monto)}</div>
-        </div>
-        <div>
-          <div class="detail-label">Participantes</div>
-          <div class="detail-value">${san.miembros}/${san.maxMiembros}</div>
-        </div>
-      </div>
-
-            ${ generarCalendario(san, mem, cuotasPagadas) }
-      
-      ${ botonReportar }
-    </div>
-  `;
-}
+// Al volver a la app se refresca (por ejemplo, cuando el admin aprobó el pago)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && usuario) recargar();
+});
 
 // ========== Modal Reportar Pago ==========
-window.abrirModalReportarPago = function(membershipId, monto, cuotaNumero) {
-  const existente = document.getElementById('modal-reportar');
-  if (existente) existente.remove();
-  
-  const html = `
+window.abrirModalReportarPago = function (membershipId) {
+  const c = cuotaVigente;
+  if (!c || !c.ventana_abierta) return;
+  document.getElementById('modal-reportar')?.remove();
+  const d = c.datos_pago || {};
+  const hayDatos = d.banco || d.cedula || d.telefono;
+  const datosHtml = hayDatos
+    ? `<div><strong>Banco:</strong> ${esc(d.banco)}</div>
+       <div><strong>Cédula:</strong> ${esc(d.cedula)}</div>
+       <div><strong>Teléfono:</strong> ${esc(d.telefono)}</div>`
+    : '<div style="color:#fbbf24;">El administrador aún no ha configurado los datos de pago.</div>';
+  const equivale = c.moneda === 'USD'
+    ? `<div style="font-size:0.8rem; color:#94a3b8;">${esc(formatoMonto('USD', c.total))} a la tasa BCV de Bs ${esc(numero(c.tasa))}</div>` : '';
+
+  document.body.insertAdjacentHTML('beforeend', `
     <div id="modal-reportar" class="modal-overlay active">
       <div class="modal-backdrop" onclick="document.getElementById('modal-reportar').remove()"></div>
       <div class="modal-container">
         <div class="modal-content" style="max-width:420px;">
           <button class="modal-close" onclick="document.getElementById('modal-reportar').remove()">×</button>
-          
           <div style="padding:1.5rem;">
             <h2 style="font-size:1.25rem; font-weight:700; margin-bottom:0.35rem;">Reportar pago</h2>
-            <p style="color:#94a3b8; font-size:0.9rem; margin-bottom:1.25rem;">
-              Realiza el pago y luego llena los datos
-            </p>
+            <p style="color:#94a3b8; font-size:0.9rem; margin-bottom:1.25rem;">Realiza el pago y luego llena los datos</p>
 
-            <!-- Datos de pago -->
             <div style="background:rgba(14,165,233,0.08); border:1px solid rgba(14,165,233,0.25); border-radius:0.9rem; padding:1rem; margin-bottom:1.25rem;">
-              <div style="font-weight:600; font-size:0.9rem; color:#38bdf8; margin-bottom:0.6rem;">
-                Datos para Pago Móvil
-              </div>
-              <div style="font-size:0.9rem; line-height:1.6;">
-                ${(() => {
-                  const d = getAdminPagoData();
-                  if (!d.banco && !d.cedula && !d.telefono) {
-                    return '<div style="color:#fbbf24;">El administrador aún no ha configurado los datos de pago.</div>';
-                  }
-                  return `<div><strong>Banco:</strong> ${d.banco}</div>
-                <div><strong>Cédula:</strong> ${d.cedula}</div>
-                <div><strong>Teléfono:</strong> ${d.telefono}</div>`;
-                })()}
-              </div>
+              <div style="font-weight:600; font-size:0.9rem; color:#38bdf8; margin-bottom:0.6rem;">Datos para Pago Móvil</div>
+              <div style="font-size:0.9rem; line-height:1.6;">${datosHtml}</div>
             </div>
 
-            <!-- Monto a pagar -->
             <div style="text-align:center; margin-bottom:1.5rem;">
               <div style="font-size:0.85rem; color:#94a3b8;">Monto a pagar</div>
-              <div style="font-size:1.7rem; font-weight:800; color:#38bdf8;">
-                ${formatMoney(monto)}
-              </div>
+              <div style="font-size:1.7rem; font-weight:800; color:#38bdf8;">${esc(formatoMonto('VES', c.total_bs))}</div>
+              ${equivale}
             </div>
 
-            <!-- Formulario -->
             <div class="form-group">
-              <div id="datos-pago-admin" style="background:rgba(14,165,233,0.08);border:1px solid rgba(14,165,233,0.2);border-radius:0.85rem;padding:1rem;margin-bottom:1rem;">
-                <div style="font-size:0.8rem;color:#94a3b8;margin-bottom:0.5rem;">Paga a (Pago Móvil)</div>
-                <div id="datos-pago-contenido" style="font-size:0.9rem;line-height:1.5;"></div>
-              </div>
               <label>Número de referencia</label>
-              <input type="text" id="pago-referencia" placeholder="Ej: 123456789" />
+              <input type="text" id="pago-referencia" placeholder="Ej: 123456789" maxlength="40" />
             </div>
 
             <div class="form-group">
@@ -539,7 +405,7 @@ window.abrirModalReportarPago = function(membershipId, monto, cuotaNumero) {
 
             <div class="form-group">
               <label>Monto pagado</label>
-              <input type="text" id="pago-monto" inputmode="decimal" value="${formatBolivaresInput(String(Math.round(Number(monto)*100)))}" />
+              <input type="text" id="pago-monto" inputmode="decimal" value="${esc(formatBolivaresInput(String(Math.round(Number(c.total_bs) * 100))))}" />
             </div>
 
             <div class="form-group">
@@ -547,130 +413,64 @@ window.abrirModalReportarPago = function(membershipId, monto, cuotaNumero) {
               <input type="date" id="pago-fecha" />
             </div>
 
-            <button class="btn-accent" style="margin-top:0.5rem;" onclick="enviarReportePago('${membershipId}')">
+            <button id="btn-enviar-reporte" class="btn-accent" style="margin-top:0.5rem;" onclick="enviarReportePago('${esc(membershipId)}')">
               Enviar reporte
             </button>
           </div>
         </div>
       </div>
-    </div>
-  `;
-  
-  document.body.insertAdjacentHTML('beforeend', html);
+    </div>`);
 
   const montoInput = document.getElementById('pago-monto');
-  if (montoInput) {
-    montoInput.addEventListener('input', function(e) {
-      e.target.value = formatBolivaresInput(e.target.value);
-    });
-  }
-
-  try {
-    const mems = JSON.parse(localStorage.getItem('ciclosan_memberships') || '[]');
-    const mem = mems.find(m => m.id === membershipId);
-    const sanes = JSON.parse(localStorage.getItem('ciclosan_sanes') || '[]');
-    const san = mem ? sanes.find(s => s.id === mem.sanId) : null;
-    const box = document.getElementById('datos-pago-contenido');
-    if (box) {
-      if (ventanaPagoAbierta(san, cuotaNumero || 1)) {
-        const d = getAdminPagoData();
-        box.innerHTML = '<strong>' + d.banco + '</strong><br>Cédula: ' + d.cedula + '<br>Teléfono: ' + d.telefono;
-      } else {
-        const dias = diasHastaFecha(san && san.fechaInicio);
-        box.innerHTML = '<span style="color:#94a3b8;">Los datos de pago se revelan 3 días antes de la fecha de pago.' + (dias !== null ? ' (Faltan ' + dias + ' días)' : '') + '</span>';
-      }
-    }
-  } catch (e) {}
-
-  
-  // Fecha de hoy por defecto
-  const hoy = new Date().toISOString().split('T')[0];
-  document.getElementById('pago-fecha').value = hoy;
+  if (montoInput) montoInput.addEventListener('input', (e) => { e.target.value = formatBolivaresInput(e.target.value); });
+  const fecha = document.getElementById('pago-fecha');
+  fecha.value = hoyCaracas();
+  fecha.max = hoyCaracas();   // no se puede reportar un pago con fecha futura
 };
 
-window.enviarReportePago = function(membershipId) {
-  const referencia = document.getElementById('pago-referencia').value.trim();
-  const banco = document.getElementById('pago-banco').value;
-  const prefijo = document.getElementById('pago-prefijo').value;
-  const telefono = document.getElementById('pago-telefono').value.trim();
-  const tipoDoc = document.getElementById('pago-tipo-doc').value;
-  const cedula = document.getElementById('pago-cedula').value.trim();
-  const monto = document.getElementById('pago-monto').value.trim();
-  const fecha = document.getElementById('pago-fecha').value;
-  
+window.enviarReportePago = async function (membershipId) {
+  const v = (id) => (document.getElementById(id)?.value || '').trim();
+  const referencia = v('pago-referencia'), banco = v('pago-banco'), prefijo = v('pago-prefijo');
+  const telefono = v('pago-telefono'), tipoDoc = v('pago-tipo-doc') || 'V', cedula = v('pago-cedula');
+  const monto = v('pago-monto'), fecha = v('pago-fecha');
+
   if (!referencia || !banco || !prefijo || !telefono || !cedula || !monto || !fecha) {
-    const aviso = `
-      <div id="modal-aviso" class="modal-overlay active">
-        <div class="modal-backdrop" onclick="document.getElementById('modal-aviso').remove()"></div>
-        <div class="modal-container">
-          <div class="modal-content" style="max-width:340px; text-align:center; padding:2rem 1.5rem;">
-            <p style="margin-bottom:1.5rem;">Por favor completa todos los campos</p>
-            <button class="btn-accent" onclick="document.getElementById('modal-aviso').remove()">Entendido</button>
-          </div>
-        </div>
-      </div>
-    `;
-    document.body.insertAdjacentHTML('beforeend', aviso);
-    return;
+    return mostrarAviso(MENSAJES.DATOS_INCOMPLETOS);
   }
-  
-  // ========== Guardar el reporte ==========
-  const reportes = JSON.parse(localStorage.getItem('ciclosan_pagos') || '[]');
-  
-  // Convertir monto formateado (100.000,00) a número
-  const montoNumero = (typeof parseBolivaresInput === 'function' ? parseBolivaresInput(monto) : parseFloat(String(monto).replace(/\./g, '').replace(',', '.'))) || 0;
+  if (!/^\d{7}$/.test(telefono)) return mostrarAviso('El teléfono debe tener 7 dígitos después del prefijo.');
 
-  const mems = JSON.parse(localStorage.getItem('ciclosan_memberships') || '[]');
-  const memActual = mems.find(m => m.id === membershipId);
-  const cuotaNum = (memActual ? (memActual.cuotasPagadas || 0) : 0) + 1;
+  const boton = document.getElementById('btn-enviar-reporte');
+  if (boton) boton.disabled = true;
+  const { error } = await supabase.rpc('reportar_pago', {
+    p_mem: membershipId,
+    p_referencia: referencia,
+    p_banco: banco,
+    p_telefono: prefijo + telefono,
+    p_cedula: tipoDoc + cedula,
+    p_fecha: fecha,
+    p_monto_reportado: parseBolivaresInput(monto)
+  });
+  if (error) {
+    if (boton) boton.disabled = false;
+    return mostrarAviso(mensajeDeError(error));
+  }
 
-  const nuevoReporte = {
-    id: csUid(),
-    membershipId: membershipId,
-    userId: JSON.parse(localStorage.getItem('ciclosan_current_user')).id,
-    referencia: referencia,
-    banco: banco,
-    telefono: prefijo + telefono,
-    cedula: tipoDoc + cedula,
-    monto: montoNumero,
-    fecha: fecha,
-    cuotaNumero: cuotaNum,
-    estado: 'pendiente',
-    createdAt: new Date().toISOString()
-  };
-  
-  reportes.push(nuevoReporte);
-  localStorage.setItem('ciclosan_pagos', JSON.stringify(reportes));
-  
-  // Cerrar modal de reporte
   document.getElementById('modal-reportar')?.remove();
-
-  // Actualizar UI al instante
-  try {
-    const cur = JSON.parse(localStorage.getItem('ciclosan_current_user') || 'null');
-    if (cur) renderPagos(cur.id);
-  } catch (e) {}
-  
-  // Mostrar confirmación
-  const confirmacion = `
+  recargar();
+  document.body.insertAdjacentHTML('beforeend', `
     <div id="modal-exito" class="modal-overlay active">
       <div class="modal-backdrop" onclick="document.getElementById('modal-exito').remove()"></div>
       <div class="modal-container">
         <div class="modal-content" style="max-width:360px; text-align:center; padding:2rem 1.5rem;">
           <div style="font-size:2.5rem; margin-bottom:0.75rem;">✓</div>
           <h3 style="font-size:1.2rem; font-weight:700; margin-bottom:0.5rem;">Reporte enviado</h3>
-          <p style="color:#94a3b8; font-size:0.95rem; margin-bottom:1.5rem;">
-            Tu pago está en revisión. Te notificaremos cuando sea verificado.
-          </p>
-          <button class="btn-accent" onclick="document.getElementById('modal-exito').remove()">
-            Entendido
-          </button>
+          <p style="color:#94a3b8; font-size:0.95rem; margin-bottom:1.5rem;">Tu pago está en revisión. Te notificaremos cuando sea verificado.</p>
+          <button class="btn-accent" onclick="document.getElementById('modal-exito').remove()">Entendido</button>
         </div>
       </div>
-    </div>
-  `;
-  document.body.insertAdjacentHTML('beforeend', confirmacion);
+    </div>`);
 };
+
 // ========== Selector de Bancos ==========
 const bancos = [
   { codigo: "0102", nombre: "Banco de Venezuela" },
@@ -773,4 +573,4 @@ window.seleccionarTipoDoc = function(valor) {
   document.getElementById('tipodoc-options').classList.remove('open');
 };
 
-init();
+init();,
