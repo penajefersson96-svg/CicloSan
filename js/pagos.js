@@ -573,4 +573,4 @@ window.seleccionarTipoDoc = function(valor) {
   document.getElementById('tipodoc-options').classList.remove('open');
 };
 
-init();,
+init();
