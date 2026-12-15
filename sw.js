@@ -1,4 +1,4 @@
-const CACHE = 'ciclosan-v0.5.1';
+const CACHE = 'ciclosan-v0.5.3';
 const ASSETS = [
   '/',
   '/index.html',
