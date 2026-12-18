@@ -19,7 +19,7 @@ export function round2(n) {
 }
 
 export function maxMiembros(tipo) {
-  return tipo === 'rapido' ? 5 : 10;
+  return tipo === 'rapido' ? 5 : tipo === 'prueba' ? 1 : 10;
 }
 
 export function simbolo(moneda) {
@@ -118,7 +118,7 @@ export function validarFormularioSan({ nombre, tipo, monto, moneda }) {
   if (!textoSeguro(nombre, 60)) {
     return 'Escribe un nombre de máximo 60 caracteres, sin los símbolos < > & " ` { } \\';
   }
-  if (tipo !== 'rapido' && tipo !== 'lento') return 'Elige el tipo de San';
+  if (tipo !== 'rapido' && tipo !== 'lento' && tipo !== 'prueba') return 'Elige el tipo de San';
   if (moneda !== 'VES' && moneda !== 'USD') return 'Elige la moneda del San';
   if (!(Number(monto) >= 0.01)) return 'Escribe un monto mayor a cero';
   if (Number(monto) >= 100000000000) return 'El monto es demasiado grande';
@@ -153,4 +153,11 @@ export function mensajeError(err) {
     if (crudo.includes(codigo)) return texto;
   }
   return 'No se pudo completar la acción. Intenta de nuevo.';
+}
+
+// Nombre del tipo de San para mostrar en el panel ("larga" agrega la cantidad de personas)
+export function etiquetaTipo(tipo, larga = false) {
+  const n = maxMiembros(tipo);
+  const base = { rapido: 'Rápido', lento: 'Lento', prueba: 'Prueba' }[tipo] || String(tipo || '');
+  return larga ? `${base} (${n} ${n === 1 ? 'persona' : 'personas'})` : `${base} (${n})`;
 }

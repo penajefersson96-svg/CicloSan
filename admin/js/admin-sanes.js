@@ -5,6 +5,7 @@
 // ========================================
 import { supabase } from './admin-supabase.js';
 import {
+  etiquetaTipo,
   esc, formatMoney, formatMontoInput, parseMonto, parseTasa, comisiones, cuotaBase, simbolo,
   mapSan, clasificarSanes, labelEstado, formatFecha, formatNumero, textoSeguro,
   validarFormularioSan, mensajeError
@@ -53,7 +54,7 @@ function filaSan(san) {
     <tr>
       <td style="font-weight:600;">${esc(san.nombre)}${san.moneda === 'USD'
         ? ' <span class="badge-estado badge-activo" style="margin-left:0.4rem;">US$</span>' : ''}</td>
-      <td>${san.tipo === 'rapido' ? 'Rápido (5)' : 'Lento (10)'}</td>
+      <td>${etiquetaTipo(san.tipo)}</td>
       <td>${esc(formatMoney(san.monto, san.moneda))}</td>
       <td>${san.miembros} / ${san.maxMiembros}</td>
       <td>
@@ -233,7 +234,7 @@ window.verSan = async function (id) {
           <div style="padding: 1.5rem;">
             <h2 style="font-size:1.3rem; font-weight:700; margin-bottom:1.25rem;">${esc(san.nombre)}</h2>
             <div style="display:grid; gap:0.9rem; font-size:0.95rem; margin-bottom:1.5rem;">
-              ${fila('Tipo', san.tipo === 'rapido' ? 'Rápido (5 personas)' : 'Lento (10 personas)')}
+              ${fila('Tipo', etiquetaTipo(san.tipo, true))}
               ${fila('Moneda', san.moneda === 'USD' ? 'Dólares (se paga en Bs a tasa BCV)' : 'Bolívares')}
               ${fila('Monto del San', formatMoney(san.monto, san.moneda))}
               ${fila('Cuota por persona', formatMoney(cuotaBase(san.monto, san.tipo), san.moneda))}

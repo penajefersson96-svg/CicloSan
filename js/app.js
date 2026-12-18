@@ -7,7 +7,7 @@
 
 import { getCurrentSession, logout, obtenerSoporte } from './auth.js';
 import { supabase } from './supabase-client.js';
-import { esc, numero, formatoMonto, codigoError, fechaCorta, telefonoLegible, enlaceWhatsapp } from './util.js';
+import { esc, numero, formatoMonto, codigoError, fechaCorta, telefonoLegible, enlaceWhatsapp, etiquetaTipo } from './util.js';
 
 const userNameEl = document.getElementById('user-name');
 const userAvatarEl = document.getElementById('user-avatar');
@@ -136,7 +136,7 @@ function renderAvailableSanes() {
     return `
       <div class="san-card">
         <div class="san-card-header">
-          <span class="san-tipo ${esc(san.tipo)}">${san.tipo === 'rapido' ? 'Rápido' : 'Lento'}</span>
+          <span class="san-tipo ${esc(san.tipo)}"${san.tipo === 'prueba' ? ' style="background:rgba(245,158,11,0.15);color:#fbbf24;"' : ''}>${etiquetaTipo(san.tipo)}</span>
           <span class="san-estado">${san.miembros}/${san.max_miembros}</span>
         </div>
         <div class="san-monto">${numero(san.monto)} <span>${simbolo(san.moneda)}</span></div>
@@ -172,7 +172,7 @@ function renderMySanes() {
           <div>
             <div style="font-weight:700;">${esc(san.nombre)}</div>
             <div style="font-size:0.8rem; color:#94a3b8;">
-              ${san.tipo === 'rapido' ? 'Rápido' : 'Lento'} • Recibes ${formatoMonto(san.moneda, san.monto)}
+              ${etiquetaTipo(san.tipo)} • Recibes ${formatoMonto(san.moneda, san.monto)}
             </div>
           </div>
           <div class="turno-badge">Turno ${Number(mem.turno) || '?'}</div>

@@ -41,3 +41,8 @@ export function enlaceWhatsapp(digitos, texto) {
   const n = String(digitos || '').replace(/\D/g, '');
   return n ? 'https://wa.me/' + n + (texto ? '?text=' + encodeURIComponent(texto) : '') : '';
 }
+
+// Nombre del tipo de San para mostrar en pantalla
+export function etiquetaTipo(tipo) {
+  return { rapido: 'Rápido', lento: 'Lento', prueba: 'Prueba' }[tipo] || String(tipo || '');
+}

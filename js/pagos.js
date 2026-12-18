@@ -6,7 +6,7 @@
 
 import { getCurrentSession, logout } from './auth.js';
 import { supabase } from './supabase-client.js';
-import { esc, numero, formatoMonto, fechaCorta, codigoError } from './util.js';
+import { esc, numero, formatoMonto, fechaCorta, codigoError, etiquetaTipo } from './util.js';
 
 const userNameEl = document.getElementById('user-name');
 const userAvatarEl = document.getElementById('user-avatar');
@@ -237,7 +237,7 @@ async function renderPagos() {
       <div class="pago-card-header">
         <div>
           <div class="pago-san-nombre">${esc(san.nombre)}</div>
-          <div class="pago-san-info">${san.tipo === 'rapido' ? 'Rápido' : 'Lento'} • Turno ${Number(mem.turno)}</div>
+          <div class="pago-san-info">${etiquetaTipo(san.tipo)} • Turno ${Number(mem.turno)}</div>
         </div>
         <div class="pago-estado ${esc(san.estado)}">${esc(ETIQUETA_ESTADO[san.estado] || san.estado)}</div>
       </div>
@@ -574,3 +574,4 @@ window.seleccionarTipoDoc = function(valor) {
 };
 
 init();
+// Fin de pagos.js (esta última línea es un comentario a propósito: si al subir el archivo se cuela un carácter suelto al final, queda dentro del comentario y no rompe la pantalla).

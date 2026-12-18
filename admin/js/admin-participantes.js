@@ -43,7 +43,7 @@ function sanPrincipal(u) {
 // ---------------------------------------------------------------------------
 async function cargar() {
   const { data, error } = await supabase.from('profiles')
-    .select('id, nombre, apellido, cedula, telefono, email, pais, direccion, role, estado, created_at, ' +
+    .select('id, nombre, apellido, cedula, telefono, email, pais, direccion, role, estado, es_prueba, created_at, ' +
             'memberships(id, turno, comision_tipo, cuotas_pagadas, cobro_recibido, ' +
             'sanes(id, nombre, moneda, estado, max_miembros, fecha_inicio))')
     .order('created_at', { ascending: false });
@@ -138,6 +138,7 @@ window.verParticipanteCompleto = function (userId) {
               ${fila('Correo', u.email)}
               ${fila('País', u.pais)}
               ${fila('Registrado', fechaLarga(u.created_at))}
+              ${u.es_prueba ? fila('Cuenta de pruebas', 'Sí (ve los sanes de prueba)') : ''}
             </div>
 
             <div class="detail-section-title">San actual</div>
